@@ -8,7 +8,7 @@
 ![vLLM](https://img.shields.io/badge/Inference-vLLM%20on%20AMD%20Instinct-ED1C24.svg)
 ![Tests](https://img.shields.io/badge/Agent%20tests-83-success.svg)
 
-**Live:** [sovereign-compliance.vercel.app](https://sovereign-compliance.vercel.app) · **API:** [sovereign-production-f00d.up.railway.app](https://sovereign-production-f00d.up.railway.app)
+**Live:** [sovereign-compliance.vercel.app](https://sovereign-compliance.vercel.app) · **API:** [backend-production-721d9cb0.up.railway.app](https://backend-production-721d9cb0.up.railway.app)
 
 ## At a Glance
 
