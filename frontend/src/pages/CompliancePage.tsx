@@ -26,6 +26,10 @@ import {
 
 /* ─── Demo content ─────────────────────────────────────────────────────── */
 
+/** The most text the server accepts, and the size it reads in one go. */
+const MAX_CHARS = 100_000;
+const PART_CHARS = 16_000;
+
 const SAMPLE_DOCUMENT = `ACME CORP PRIVACY POLICY (excerpt)
 
 We collect your name, email address, and usage data in order to provide and
@@ -87,6 +91,7 @@ const PROVIDERS: ProviderOption[] = [
 const STATUS_STYLE: Record<ComplianceStatus, { label: string; cls: string }> = {
   non_compliant: { label: 'Non-compliant', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
   partial: { label: 'Partial', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+  not_checked: { label: 'Not checked', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
   not_addressed: { label: 'Not addressed', cls: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
   compliant: { label: 'Compliant', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
 };
@@ -142,15 +147,23 @@ export default function CompliancePage() {
 
   const sortedFindings = useMemo(() => {
     if (!result) return [];
-    const issues = result.findings.filter((f) => f.status !== 'compliant');
+    const issues = result.findings.filter((f) => f.status !== 'compliant' && f.status !== 'not_checked');
     const ok = result.findings.filter((f) => f.status === 'compliant');
+    const unchecked = result.findings.filter((f) => f.status === 'not_checked');
     issues.sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity));
-    return [...issues, ...ok];
+    return [...issues, ...unchecked, ...ok];
   }, [result]);
+
+  const tooLong = documentText.length > MAX_CHARS;
+  const isLong = documentText.length > PART_CHARS;
 
   const runAudit = async () => {
     if (!documentText.trim()) {
       toast.error('Paste a document to audit first.');
+      return;
+    }
+    if (tooLong) {
+      toast.error(`This document is too long. The limit is ${MAX_CHARS.toLocaleString()} characters.`);
       return;
     }
     setLoading(true);
@@ -222,6 +235,12 @@ export default function CompliancePage() {
               rows={12}
               className="w-full resize-y rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-900 placeholder-gray-400 focus:border-primary-500 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
             />
+            <p className={`mt-1 text-xs ${tooLong ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              {documentText.length.toLocaleString()} of {MAX_CHARS.toLocaleString()} characters
+              {tooLong
+                ? '. Shorten it or audit it in sections.'
+                : isLong && '. Long documents are read in parts, which can take a few minutes.'}
+            </p>
             <input
               value={documentName}
               onChange={(e) => setDocumentName(e.target.value)}
@@ -315,7 +334,9 @@ export default function CompliancePage() {
             <div className="flex h-full min-h-[300px] items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-700">
               <div className="text-center">
                 <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-primary-200 border-t-primary-600" />
-                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Running the agent against the ruleset…</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  {isLong ? 'Reading your document in parts. This can take a few minutes…' : 'Checking your document against the rules…'}
+                </p>
               </div>
             </div>
           )}
@@ -350,13 +371,27 @@ export default function CompliancePage() {
 
                 {/* status counts */}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {(['non_compliant', 'partial', 'not_addressed', 'compliant'] as ComplianceStatus[]).map((s) => (
+                  {(['non_compliant', 'partial', 'not_addressed', 'compliant', 'not_checked'] as ComplianceStatus[]).map((s) => (
                     <span key={s} className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLE[s].cls}`}>
                       {STATUS_STYLE[s].label}: {result.summary.status_counts?.[s] ?? 0}
                     </span>
                   ))}
                 </div>
               </div>
+
+              {(!result.coverage.complete || result.summary.not_checked > 0 || result.summary.unverified_quotes > 0) && (
+                <div role="status" className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+                  {!result.coverage.complete && (
+                    <p><span className="font-semibold">Incomplete audit.</span> Only {result.coverage.parts_read} of {result.coverage.parts} parts of this document could be read. Try again in a minute.</p>
+                  )}
+                  {result.summary.not_checked > 0 && (
+                    <p>{result.summary.not_checked} rule(s) could not be checked. They are not counted in the risk score.</p>
+                  )}
+                  {result.summary.unverified_quotes > 0 && (
+                    <p>{result.summary.unverified_quotes} quote(s) could not be found word for word in your document. Check those findings yourself.</p>
+                  )}
+                </div>
+              )}
 
               {/* toggle findings / report */}
               <div className="flex items-center gap-2">
@@ -406,13 +441,14 @@ export default function CompliancePage() {
 function FindingCard({ finding }: { finding: Finding }) {
   const status = STATUS_STYLE[finding.status];
   const isOk = finding.status === 'compliant';
+  const isUnchecked = finding.status === 'not_checked';
   return (
     <div className={`rounded-xl border bg-white p-4 dark:bg-gray-800 ${
       isOk ? 'border-gray-200 dark:border-gray-700' : 'border-l-4 border-gray-200 dark:border-gray-700'
     }`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.cls}`}>{status.label}</span>
-        {!isOk && (
+        {!isOk && !isUnchecked && (
           <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${SEVERITY_STYLE[finding.severity]}`}>
             {finding.severity}
           </span>
@@ -422,13 +458,20 @@ function FindingCard({ finding }: { finding: Finding }) {
           <span className="ml-auto text-xs text-gray-400">{finding.reference}</span>
         )}
       </div>
-      {!isOk && (
+      {isUnchecked ? (
+        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">The audit gave no answer for this rule. This is not a finding either way.</p>
+      ) : (
         <div className="mt-2 space-y-1.5 text-sm">
           {finding.issue && (
             <p className="text-gray-700 dark:text-gray-300"><span className="font-medium">Issue:</span> {finding.issue}</p>
           )}
           {finding.evidence && (
-            <p className="text-gray-500 dark:text-gray-400"><span className="font-medium">Evidence:</span> “{finding.evidence}”</p>
+            <p className="text-gray-500 dark:text-gray-400">
+              <span className="font-medium">Evidence:</span> “{finding.evidence}”
+              {finding.evidence_verified === false && (
+                <span className="ml-1.5 font-medium text-amber-700 dark:text-amber-300">Quote not found in the document</span>
+              )}
+            </p>
           )}
           {finding.recommendation && (
             <p className="rounded-lg bg-primary-50 p-2 text-primary-800 dark:bg-primary-900/20 dark:text-primary-200">

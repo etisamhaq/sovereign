@@ -19,7 +19,8 @@ export type ComplianceStatus =
   | 'compliant'
   | 'partial'
   | 'not_addressed'
-  | 'non_compliant';
+  | 'non_compliant'
+  | 'not_checked';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -38,6 +39,8 @@ export interface Finding {
   status: ComplianceStatus;
   severity: Severity;
   evidence: string;
+  /** false = the quote is not in the document; null = there is no quote */
+  evidence_verified: boolean | null;
   issue: string;
   recommendation: string;
 }
@@ -45,10 +48,12 @@ export interface Finding {
 export interface AuditSummary {
   total_rules: number;
   issues: number;
+  not_checked: number;
+  unverified_quotes: number;
   status_counts: Record<ComplianceStatus, number>;
   severity_counts: Record<Severity, number>;
   risk_score: number;
-  risk_level: 'Critical' | 'High' | 'Medium' | 'Low' | 'Minimal';
+  risk_level: 'Critical' | 'High' | 'Medium' | 'Low' | 'Minimal' | 'Unknown';
 }
 
 export interface AuditResult {
@@ -57,6 +62,7 @@ export interface AuditResult {
   provider_used: string;
   model_used: string;
   document_name: string;
+  coverage: { complete: boolean; parts: number; parts_read: number };
   summary: AuditSummary;
   findings: Finding[];
   report_markdown: string;

@@ -97,10 +97,11 @@ def test_run_audit_normalizes_bad_values(stub_router):
     by_id = {f['rule_id']: f for f in result['findings']}
     # Invalid severity falls back to the rule's defined severity.
     assert by_id['gdpr-consent']['severity'] in compliance.VALID_SEVERITY
-    # Invalid status falls back to 'not_addressed'.
-    assert by_id['gdpr-data-subject-rights']['status'] == 'not_addressed'
-    # A rule the model omitted entirely is also 'not_addressed'.
-    assert by_id['gdpr-dpo-contact']['status'] == 'not_addressed'
+    # An invalid status is not an answer.
+    assert by_id['gdpr-data-subject-rights']['status'] == 'not_checked'
+    # Neither is a rule the model left out.
+    assert by_id['gdpr-dpo-contact']['status'] == 'not_checked'
+    assert result['summary']['not_checked'] == 4
 
 
 def test_run_audit_requires_document(stub_router):
@@ -226,6 +227,119 @@ def test_audit_fails_clearly_when_every_answer_is_unusable(monkeypatch):
         compliance.run_audit('Some privacy policy text.', framework='gdpr')
 
 
+# ─── quote checking ───────────────────────────────────────────────────────
+
+_DOC = 'We keep data only while your account is active.\nWe notify the regulator within\n72 hours of a breach.'
+
+
+def _answer(**statuses):
+    """A model answer for GDPR: rule suffix -> (status, evidence)."""
+    return json.dumps([
+        {'rule_id': 'gdpr-' + rule.replace('_', '-'), 'status': status, 'severity': 'high', 'evidence': evidence}
+        for rule, (status, evidence) in statuses.items()
+    ])
+
+
+def _audit(monkeypatch, text, *answers):
+    """Run an audit where part N of the document gets answer N (an exception fails that part)."""
+    queue = list(answers)
+
+    class Router:
+        def chat(self, **kwargs):
+            item = queue.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return LLMResponse(content=item, provider='groq', model='m')
+
+    monkeypatch.setattr(compliance, 'get_router', lambda: Router())
+    result = compliance.run_audit(text, framework='gdpr')
+    return result, {f['rule_id']: f for f in result['findings']}
+
+
+@pytest.mark.parametrize('quote,expected', [
+    ('We notify the regulator within 72 hours of a breach.', True),
+    ('“we notify the REGULATOR ... 72 hours of a breach”', True),
+    ('We notify the regulator within 24 hours of a breach.', False),
+    ('We encrypt everything.', False),
+    ('72 hours', False),  # too short to prove anything
+])
+def test_quotes_are_compared_with_the_document(monkeypatch, quote, expected):
+    result, by_id = _audit(monkeypatch, _DOC, _answer(breach_notification=('compliant', quote)))
+    assert by_id['gdpr-breach-notification']['evidence_verified'] is expected
+    assert result['summary']['unverified_quotes'] == (0 if expected else 1)
+    assert ('not found in the document' in compliance.render_report(result)) is not expected
+
+
+def test_not_found_is_not_treated_as_a_quote(monkeypatch):
+    _, by_id = _audit(monkeypatch, _DOC, _answer(consent=('not_addressed', 'Not found in document')))
+    assert by_id['gdpr-consent']['evidence'] == ''
+    assert by_id['gdpr-consent']['evidence_verified'] is None
+
+
+def test_unchecked_rules_do_not_move_the_score(monkeypatch):
+    result, _ = _audit(monkeypatch, _DOC, _answer(breach_notification=('compliant', 'within 72 hours of a breach')))
+    assert result['summary']['risk_score'] == 0
+    assert result['summary']['issues'] == 0
+    assert '## Not checked' in compliance.render_report(result)
+
+
+# ─── long documents ───────────────────────────────────────────────────────
+
+_FILLER = 'This paragraph is about something else entirely.\n\n'
+_LONG_DOC = _FILLER * 400 + 'We notify the regulator within 72 hours of a breach.'  # 2 parts
+
+
+def _silent():
+    rules = compliance.load_ruleset('gdpr')['rules']
+    return json.dumps([{'rule_id': r['id'], 'status': 'not_addressed', 'evidence': ''} for r in rules])
+
+
+def test_split_covers_the_whole_document():
+    text = ''.join(f'Sentence number {i}. ' for i in range(4000))
+    parts = compliance._split_document(text)
+    assert len(parts) > 1
+    assert all(len(p) <= compliance.PART_CHARS for p in parts)
+    rebuilt = parts[0]
+    for part in parts[1:]:
+        rebuilt += part[compliance.PART_OVERLAP:]
+    assert rebuilt == text
+
+
+def test_a_clause_near_the_end_is_found(monkeypatch):
+    late = json.loads(_silent())
+    for item in late:
+        if item['rule_id'] == 'gdpr-breach-notification':
+            item.update(status='compliant', evidence='We notify the regulator within 72 hours of a breach.')
+    result, by_id = _audit(monkeypatch, _LONG_DOC, _silent(), json.dumps(late))
+    assert by_id['gdpr-breach-notification']['status'] == 'compliant'
+    assert by_id['gdpr-consent']['status'] == 'not_addressed'
+    assert result['coverage'] == {'complete': True, 'parts': 2, 'parts_read': 2}
+
+
+def test_one_part_cannot_call_a_rule_broken_without_a_quote(monkeypatch):
+    claims = json.loads(_silent())
+    claims[0]['status'] = 'non_compliant'
+    _, by_id = _audit(monkeypatch, _LONG_DOC, json.dumps(claims), _silent())
+    assert by_id[claims[0]['rule_id']]['status'] == 'not_addressed'
+
+
+def test_unread_parts_are_reported_not_hidden(monkeypatch):
+    monkeypatch.setattr(compliance, 'LONG_AUDIT_SECONDS', 0)
+    result, by_id = _audit(monkeypatch, _LONG_DOC, _silent(), LLMError('busy'))
+    assert result['coverage'] == {'complete': False, 'parts': 2, 'parts_read': 1}
+    assert {f['status'] for f in result['findings']} == {'not_checked'}
+    assert result['summary']['risk_level'] == 'Unknown'
+    assert 'Incomplete audit' in compliance.render_report(result)
+
+
+def test_a_busy_provider_is_retried_for_long_documents(monkeypatch):
+    waits = []
+    monkeypatch.setattr(compliance.time, 'sleep', waits.append)
+    result, _ = _audit(monkeypatch, _LONG_DOC, _silent(), LLMError('busy'), _silent())
+    assert result['coverage']['complete'] is True
+    assert waits == [compliance.RETRY_WAIT_SECONDS]
+
+
 # ─── REST API ──────────────────────────────────────────────────────────────
 
 @pytest.mark.django_db
@@ -233,9 +347,8 @@ def test_compliance_api_audit_and_frameworks(monkeypatch):
     from django.contrib.auth import get_user_model
     from rest_framework.test import APIClient
 
-    from agents import compliance_views
-
-    monkeypatch.setattr(compliance, 'get_router', lambda: _StubRouter(_CANNED))
+    # The request names a provider, so stub the lookup itself: CI has no AI key.
+    monkeypatch.setattr(compliance, '_router_for', lambda provider: _StubRouter(_CANNED))
 
     user = get_user_model().objects.create_user(email='api@example.com', password='pw12345!')
     client = APIClient()
