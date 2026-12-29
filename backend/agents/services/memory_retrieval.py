@@ -33,16 +33,11 @@ def _tokenize(text: str) -> List[str]:
     return [t.lower() for t in TOKEN_RE.findall(text or '')]
 
 
-def _hash_vector(tokens: List[str], dimensions: int) -> List[float]:
-    if dimensions <= 0:
-        dimensions = 128
-    vec = [0.0] * dimensions
-    counts = Counter(tokens)
-    for token, count in counts.items():
-        slot = hash(token) % dimensions
-        vec[slot] += float(count)
-    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-    return [x / norm for x in vec]
+def _token_cosine(a: List[str], b: List[str]) -> float:
+    """Cosine similarity of two texts by word counts. Same answer on every run."""
+    left, right = Counter(a), Counter(b)
+    norm = math.sqrt(sum(c * c for c in left.values()) * sum(c * c for c in right.values()))
+    return sum(c * right[t] for t, c in left.items()) / norm if norm else 0.0
 
 
 def _cosine_similarity(a: List[float], b: List[float]) -> float:
@@ -121,7 +116,6 @@ def retrieve_ranked_memories(
     lexical_weight: float = 0.2,
 ) -> List[Dict[str, Any]]:
     limit = max(1, min(int(limit or 8), 50))
-    dimensions = int(getattr(settings, 'AGENT_MEMORY_VECTOR_DIMENSIONS', 128))
 
     user_memories = AgentMemory.objects.filter(
         created_by_id=user_id,
@@ -172,7 +166,6 @@ def retrieve_ranked_memories(
     else:
         memory_embeddings = [None] * len(candidate_memories)
 
-    query_vec_hash = _hash_vector(query_tokens, dimensions)
     query_set = set(query_tokens)
 
     scored = []
@@ -183,8 +176,7 @@ def retrieve_ranked_memories(
         if use_real_embeddings and memory_embeddings[i] is not None:
             cosine = _cosine_similarity(query_embedding, memory_embeddings[i])
         else:
-            vec = _hash_vector(tokens, dimensions)
-            cosine = _cosine_similarity(query_vec_hash, vec)
+            cosine = _token_cosine(query_tokens, tokens)
 
         sem = max(0.0, float(semantic_weight))
         lex = max(0.0, float(lexical_weight))

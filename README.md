@@ -6,7 +6,7 @@
 ![Django](https://img.shields.io/badge/Django-5.2%20%2B%20DRF-092E20.svg)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB.svg)
 ![vLLM](https://img.shields.io/badge/Inference-vLLM%20on%20AMD%20Instinct-ED1C24.svg)
-![Tests](https://img.shields.io/badge/Backend%20tests-460-success.svg)
+![Tests](https://img.shields.io/badge/Backend%20tests-462-success.svg)
 
 **[Live site](https://sovereign-compliance.vercel.app)** | **[Demo video](https://www.youtube.com/watch?v=pOuu0PAxCQk)**
 
