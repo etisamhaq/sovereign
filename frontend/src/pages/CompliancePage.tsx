@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -11,14 +11,18 @@ import {
   SparklesIcon,
   CloudIcon,
   ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
   DocumentMagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 
+import AuditCompare from '../components/compliance/AuditCompare';
+import AuditHistory from '../components/compliance/AuditHistory';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
   complianceService,
   Framework,
   AuditResult,
+  SavedAudit,
   Finding,
   ComplianceStatus,
   Severity,
@@ -29,6 +33,8 @@ import {
 /** The most text the server accepts, and the size it reads in one go. */
 const MAX_CHARS = 100_000;
 const PART_CHARS = 16_000;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_NAME_CHARS = 255;
 
 const SAMPLE_DOCUMENT = `ACME CORP PRIVACY POLICY (excerpt)
 
@@ -131,6 +137,20 @@ export default function CompliancePage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AuditResult | null>(null);
   const [showReport, setShowReport] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [preparingPdf, setPreparingPdf] = useState(false);
+  const [audits, setAudits] = useState<SavedAudit[]>([]);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const loadHistory = useCallback(() => {
+    complianceService
+      .listAudits()
+      .then((saved) => { setAudits(saved); setHistoryFailed(false); })
+      .catch(() => setHistoryFailed(true));
+  }, []);
+
+  useEffect(loadHistory, [loadHistory]);
 
   useEffect(() => {
     complianceService
@@ -159,7 +179,7 @@ export default function CompliancePage() {
 
   const runAudit = async () => {
     if (!documentText.trim()) {
-      toast.error('Paste a document to audit first.');
+      toast.error('Upload or paste a document first.');
       return;
     }
     if (tooLong) {
@@ -176,6 +196,8 @@ export default function CompliancePage() {
         document_name: documentName || 'Document',
       });
       setResult(res);
+      if (res.id) loadHistory();
+      else toast.error('This audit could not be saved. Download the report to keep it.');
       toast.success(`Audited on ${res.provider_used || 'default'} · ${res.summary.issues} gap(s) found`);
     } catch (err: any) {
       const detail = err?.response?.data?.detail || 'Audit failed. Check that a provider is configured.';
@@ -185,13 +207,70 @@ export default function CompliancePage() {
     }
   };
 
-  const downloadReport = () => {
+  const uploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // so the same file can be chosen again
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      toast.error('This file is larger than 10 MB. Upload a smaller one.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const { text } = await complianceService.extractText(file);
+      setDocumentText(text);
+      setDocumentName(file.name.replace(/\.[^.]+$/, '').slice(0, MAX_NAME_CHARS));
+      toast.success('File loaded. Check the text, then run the audit.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'The file could not be uploaded. Try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const openAudit = async (id: string) => {
+    try {
+      setResult(await complianceService.getAudit(id));
+      setShowReport(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      toast.error('That audit could not be opened.');
+    }
+  };
+
+  const deleteAudit = async (id: string) => {
+    try {
+      await complianceService.deleteAudit(id);
+      setAudits((saved) => saved.filter((a) => a.id !== id));
+      setResult((open) => (open?.id === id ? null : open));
+      toast.success('Audit deleted');
+    } catch {
+      toast.error('The audit could not be deleted. Try again.');
+    }
+  };
+
+  const downloadMarkdown = () => {
+    if (result) saveFile(new Blob([result.report_markdown], { type: 'text/markdown' }), 'md');
+  };
+
+  const downloadPdf = async () => {
+    if (!result?.id) return;
+    setPreparingPdf(true);
+    try {
+      saveFile(await complianceService.downloadPdf(result.id), 'pdf');
+    } catch {
+      toast.error('The PDF could not be created. Try again.');
+    } finally {
+      setPreparingPdf(false);
+    }
+  };
+
+  const saveFile = (blob: Blob, extension: string) => {
     if (!result) return;
-    const blob = new Blob([result.report_markdown], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(result.document_name || 'audit').replace(/\s+/g, '_')}_${result.framework}_audit.md`;
+    a.download = `${(result.document_name || 'audit').replace(/\s+/g, '_')}_${result.framework}_audit.${extension}`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -220,7 +299,7 @@ export default function CompliancePage() {
         <div className="lg:col-span-2 space-y-5">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-semibold text-gray-900 dark:text-white">Document</label>
+              <label htmlFor="document-text" className="text-sm font-semibold text-gray-900 dark:text-white">Document</label>
               <button
                 onClick={() => { setDocumentText(SAMPLE_DOCUMENT); setDocumentName('Acme Privacy Policy'); }}
                 className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
@@ -228,10 +307,20 @@ export default function CompliancePage() {
                 Load sample
               </button>
             </div>
+            <input ref={fileInput} type="file" accept=".pdf,.docx,.txt,.md" onChange={uploadFile} className="hidden" aria-label="Upload a document" />
+            <button
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading || loading}
+              className="mb-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-3 text-sm font-medium text-gray-700 hover:border-primary-500 hover:text-primary-700 disabled:opacity-60 dark:border-gray-600 dark:text-gray-300 dark:hover:text-primary-300"
+            >
+              <ArrowUpTrayIcon className="h-4 w-4" />
+              {uploading ? 'Reading your file…' : 'Upload PDF, Word or text file (up to 10 MB)'}
+            </button>
             <textarea
+              id="document-text"
               value={documentText}
               onChange={(e) => setDocumentText(e.target.value)}
-              placeholder="Paste a contract, privacy policy, or security document…"
+              placeholder="Or paste a contract, privacy policy, or security document…"
               rows={12}
               className="w-full resize-y rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-900 placeholder-gray-400 focus:border-primary-500 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
             />
@@ -245,6 +334,8 @@ export default function CompliancePage() {
               value={documentName}
               onChange={(e) => setDocumentName(e.target.value)}
               placeholder="Document name"
+              aria-label="Document name"
+              maxLength={MAX_NAME_CHARS}
               className="mt-3 w-full rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
             />
           </div>
@@ -317,6 +408,8 @@ export default function CompliancePage() {
               </>
             )}
           </button>
+
+          <AuditHistory audits={audits} openId={result?.id ?? null} failed={historyFailed} onOpen={openAudit} onDelete={deleteAudit} />
         </div>
 
         {/* ── Results panel ── */}
@@ -325,7 +418,7 @@ export default function CompliancePage() {
             <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 p-10 text-center dark:border-gray-700">
               <ShieldCheckIcon className="h-12 w-12 text-gray-300 dark:text-gray-600" />
               <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-                Load the sample, pick a framework and provider, then run an audit.
+                Upload a document or load the sample, pick a framework, then run an audit.
               </p>
             </div>
           )}
@@ -347,6 +440,7 @@ export default function CompliancePage() {
               <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
+                    <p className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">{result.document_name}, {result.framework.toUpperCase()}</p>
                     <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Overall risk</p>
                     <p className={`text-3xl font-bold ${riskColor(result.summary.risk_level)}`}>
                       {result.summary.risk_level}
@@ -393,6 +487,8 @@ export default function CompliancePage() {
                 </div>
               )}
 
+              <AuditCompare key={result.id ?? 'unsaved'} current={result} audits={audits} labels={STATUS_STYLE} />
+
               {/* toggle findings / report */}
               <div className="flex items-center gap-2">
                 <button
@@ -408,8 +504,15 @@ export default function CompliancePage() {
                   Full report
                 </button>
                 <button
-                  onClick={downloadReport}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  onClick={downloadPdf}
+                  disabled={!result.id || preparingPdf}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 disabled:opacity-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                >
+                  <ArrowDownTrayIcon className="h-4 w-4" /> {preparingPdf ? 'Preparing…' : 'PDF'}
+                </button>
+                <button
+                  onClick={downloadMarkdown}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
                 >
                   <ArrowDownTrayIcon className="h-4 w-4" /> Markdown
                 </button>

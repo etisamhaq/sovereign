@@ -10,6 +10,7 @@ const PrivacyPage: React.FC = () => {
       title: 'Information We Collect',
       content: [
         'Account information (name, email address, password)',
+        'Audit results, including short quotes from your documents, until you delete them. The full documents are not saved.',
         'Usage data (tools used, content created, timestamps)',
         'Device and browser information for analytics',
         'Payment information (processed securely through our payment provider)'
@@ -59,7 +60,7 @@ const PrivacyPage: React.FC = () => {
             Privacy Policy
           </h1>
           <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-            Last updated: 6 February 2026
+            Last updated: 29 December 2026
           </p>
         </motion.div>
 

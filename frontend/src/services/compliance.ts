@@ -4,6 +4,8 @@
  * Backend endpoints (see agents/compliance_views.py):
  * - GET  /api/agents/compliance/frameworks/  — available frameworks
  * - POST /api/agents/compliance/audit/       — run an audit, returns findings + report
+ * - POST /api/agents/compliance/extract/     — read the text of a PDF, Word or text file
+ * - /api/agents/compliance/audits/           — the user's saved audits
  *
  * The `provider` field is the product's centerpiece:
  *   ''         → configured default chain (amd → groq → openrouter-free)
@@ -57,6 +59,9 @@ export interface AuditSummary {
 }
 
 export interface AuditResult {
+  /** null if the audit ran but could not be saved */
+  id: string | null;
+  created_at: string | null;
   framework: string;
   framework_name: string;
   provider_used: string;
@@ -66,6 +71,16 @@ export interface AuditResult {
   summary: AuditSummary;
   findings: Finding[];
   report_markdown: string;
+}
+
+export interface SavedAudit {
+  id: string;
+  document_name: string;
+  framework: string;
+  risk_score: number;
+  risk_level: AuditSummary['risk_level'];
+  issues: number;
+  created_at: string;
 }
 
 export interface AuditRequest {
@@ -85,5 +100,28 @@ export const complianceService = {
 
   async runAudit(req: AuditRequest): Promise<AuditResult> {
     return apiClient.post<AuditResult>('/agents/compliance/audit/', req);
+  },
+
+  async extractText(file: File): Promise<{ name: string; text: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    return apiClient.postFormData('/agents/compliance/extract/', form);
+  },
+
+  async listAudits(): Promise<SavedAudit[]> {
+    const res = await apiClient.get<{ audits: SavedAudit[] }>('/agents/compliance/audits/');
+    return res.audits;
+  },
+
+  async getAudit(id: string): Promise<AuditResult> {
+    return apiClient.get<AuditResult>(`/agents/compliance/audits/${id}/`);
+  },
+
+  async deleteAudit(id: string): Promise<void> {
+    await apiClient.delete(`/agents/compliance/audits/${id}/`);
+  },
+
+  async downloadPdf(id: string): Promise<Blob> {
+    return apiClient.get<Blob>(`/agents/compliance/audits/${id}/pdf/`, { responseType: 'blob' });
   },
 };
