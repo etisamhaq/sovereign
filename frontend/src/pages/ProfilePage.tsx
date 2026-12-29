@@ -369,10 +369,10 @@ const SubscriptionTab: React.FC = () => {
                   if (response?.url) {
                     window.open(response.url, '_blank');
                   } else {
-                    toast('To update your payment method, please contact us at sovereign.tech@gmail.com', { icon: 'ℹ️' });
+                    toast('To update your payment method, please send us a message from the Contact page', { icon: 'ℹ️' });
                   }
                 } catch {
-                  toast('To update your payment method, please contact us at sovereign.tech@gmail.com', { icon: 'ℹ️' });
+                  toast('To update your payment method, please send us a message from the Contact page', { icon: 'ℹ️' });
                 }
               }}
             >

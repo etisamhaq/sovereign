@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import logging
 import json
 
+from accounts.models import ContactMessage
 from tools.models import ToolUsage, Tool
 from tools.ai_service import AIService
 
@@ -292,45 +293,37 @@ class ToolUsageAnalyticsView(APIView):
         })
 
 
-class ContactFormSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=150)
-    email = serializers.EmailField()
-    subject = serializers.CharField(max_length=255)
-    message = serializers.CharField(min_length=10)
+class ContactFormSerializer(serializers.ModelSerializer):
+    message = serializers.CharField(min_length=10, max_length=5000)
+
+    class Meta:
+        model = ContactMessage
+        fields = ('name', 'email', 'subject', 'message')
 
 
 class ContactFormView(APIView):
-    """Handle contact form submissions — sends email to site admin."""
+    """Save a contact form message, and email a copy if an inbox is set up."""
     permission_classes = [AllowAny]
     serializer_class = ContactFormSerializer
 
     def post(self, request):
         serializer = ContactFormSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        # Saved first, so a mail problem can never lose the message.
+        saved = serializer.save()
 
-        admin_email = getattr(django_settings, 'CONTACT_FORM_EMAIL', django_settings.DEFAULT_FROM_EMAIL)
-        subject = f"[Sovereign Contact] {data['subject']}"
-        body = (
-            f"New contact form submission:\n\n"
-            f"Name: {data['name']}\n"
-            f"Email: {data['email']}\n"
-            f"Subject: {data['subject']}\n\n"
-            f"Message:\n{data['message']}"
-        )
-
-        try:
-            send_mail(
-                subject,
-                body,
-                django_settings.DEFAULT_FROM_EMAIL,
-                [admin_email],
-                fail_silently=False,
-            )
-        except Exception as e:
-            logger.error(f"Contact form email failed: {e}")
-            # Still return success — we don't want to expose email config issues
-            # Log it and maybe store in DB in the future
+        inbox = getattr(django_settings, 'CONTACT_FORM_EMAIL', '')
+        if inbox:
+            try:
+                send_mail(
+                    f"[Sovereign Contact] {' '.join(saved.subject.split())}",
+                    f"Name: {saved.name}\nEmail: {saved.email}\n\n{saved.message}",
+                    django_settings.DEFAULT_FROM_EMAIL,
+                    [inbox],
+                    fail_silently=False,
+                )
+            except Exception as e:
+                logger.error(f"Contact message {saved.pk} was saved, but the email copy failed: {e}")
 
         return Response({
             'message': 'Message sent successfully! We\'ll get back to you soon.'

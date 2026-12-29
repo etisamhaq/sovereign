@@ -212,3 +212,21 @@ class EmailVerificationToken(models.Model):
     def is_valid(self):
         # Token is valid for 24 hours (86400 seconds)
         return not self.used and (timezone.now() - self.created_at).total_seconds() < 86400
+
+
+class ContactMessage(models.Model):
+    """A message sent through the contact form. Read them in the admin."""
+
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    subject = models.CharField(max_length=255)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'contact_messages'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.subject} ({self.email})'

@@ -295,7 +295,9 @@ else:
 EMAIL_TIMEOUT = 10
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com')
-CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com'))
+# Inbox that gets a copy of contact form messages. They are always saved in the
+# database, so this can stay empty.
+CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', '')
 API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com'))
 
 # Frontend URL for email links (verification, password reset, etc.)

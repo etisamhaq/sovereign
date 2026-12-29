@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
-import { EnvelopeIcon, MapPinIcon } from '@heroicons/react/24/outline';
+import { MapPinIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
 import { apiClient } from '../services/api';
@@ -34,16 +34,9 @@ const ContactPage: React.FC = () => {
 
   const contactInfo = [
     {
-      icon: EnvelopeIcon,
-      title: 'Email',
-      details: 'sovereign.tech@gmail.com',
-      link: 'mailto:sovereign.tech@gmail.com'
-    },
-    {
       icon: MapPinIcon,
       title: 'Office',
-      details: 'Lahore, Pakistan',
-      link: null
+      details: 'Lahore, Pakistan'
     }
   ];
 
@@ -75,7 +68,7 @@ const ContactPage: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="mb-12 grid grid-cols-1 gap-6 sm:grid-cols-2"
+            className="mb-12 grid grid-cols-1 gap-6"
           >
             {contactInfo.map((item, index) => (
               <motion.div
@@ -91,18 +84,9 @@ const ContactPage: React.FC = () => {
                 <h3 className="mt-4 text-base font-semibold text-gray-900 dark:text-white">
                   {item.title}
                 </h3>
-                {item.link ? (
-                  <a
-                    href={item.link}
-                    className="mt-2 text-sm text-primary-600 hover:text-primary-500 dark:text-primary-400"
-                  >
-                    {item.details}
-                  </a>
-                ) : (
-                  <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                    {item.details}
-                  </p>
-                )}
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                  {item.details}
+                </p>
               </motion.div>
             ))}
           </motion.div>
@@ -176,6 +160,10 @@ const ContactPage: React.FC = () => {
                 className="input mt-1"
                 {...register('message', {
                   required: 'Message is required',
+                  maxLength: {
+                    value: 5000,
+                    message: 'Message must be 5,000 characters or fewer'
+                  },
                   minLength: {
                     value: 10,
                     message: 'Message must be at least 10 characters'

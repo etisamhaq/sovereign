@@ -76,6 +76,7 @@ class RateLimitMiddleware(MiddlewareMixin):
             '/api/auth/login/': {'requests': 20, 'window': 300},  # 20 requests per 5 minutes
             '/api/auth/register/': {'requests': 10, 'window': 3600},  # 10 requests per hour
             '/api/agents/compliance/audit/': {'requests': 30, 'window': 3600},  # each one costs AI usage
+            '/api/contact/': {'requests': 5, 'window': 3600},  # each one is stored
             '/api/tools/': rate_limit,
             '/api/payments/': {'requests': 20, 'window': 60},  # 20 requests per minute
         }

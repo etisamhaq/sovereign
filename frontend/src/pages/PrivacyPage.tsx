@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -196,7 +197,7 @@ const PrivacyPage: React.FC = () => {
             </p>
             <ul className="mt-4 space-y-2">
               <li className="text-gray-600 dark:text-gray-300">
-                Email: sovereign.tech@gmail.com
+                <Link to="/contact" className="text-primary-600 hover:underline dark:text-primary-400">Send us a message</Link>
               </li>
               <li className="text-gray-600 dark:text-gray-300">
                 Address: Lahore, Pakistan
