@@ -13,6 +13,10 @@ urlpatterns = [
     # Sovereign compliance audit (the flagship capability).
     path('compliance/frameworks/', compliance_views.ComplianceFrameworksView.as_view(), name='compliance-frameworks'),
     path('compliance/audit/', compliance_views.ComplianceAuditView.as_view(), name='compliance-audit'),
+    path('compliance/extract/', compliance_views.ComplianceExtractView.as_view(), name='compliance-extract'),
+    path('compliance/audits/', compliance_views.ComplianceAuditListView.as_view(), name='compliance-audits'),
+    path('compliance/audits/<uuid:audit_id>/', compliance_views.ComplianceAuditDetailView.as_view(), name='compliance-audit-detail'),
+    path('compliance/audits/<uuid:audit_id>/pdf/', compliance_views.ComplianceAuditPdfView.as_view(), name='compliance-audit-pdf'),
 
     path('workspaces/', views.AgentWorkspaceListCreateView.as_view(), name='workspace-list-create'),
     path('workspaces/<slug:workspace_slug>/members/', views.AgentWorkspaceMembershipListCreateView.as_view(), name='workspace-members'),

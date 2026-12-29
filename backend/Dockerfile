@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     curl \
     ffmpeg \
+    fonts-dejavu-core \
     redis-server \
     && rm -rf /var/lib/apt/lists/*
 
@@ -45,4 +46,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # When REDIS_URL points at 127.0.0.1, a small Redis and one Celery worker run in
 # this container, for hosts that limit the number of services. Redis holds only
 # cache, rate limits and queued jobs, all lost on restart.
-CMD ["sh", "-c", "case \"$REDIS_URL\" in redis://127.0.0.1*) redis-server --daemonize yes --bind 127.0.0.1 --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru ;; esac; python manage.py migrate --noinput || exit 1; python manage.py populate_tools || true; case \"$REDIS_URL\" in redis://127.0.0.1*) celery -A core worker -l warning --pool solo & ;; esac; gunicorn core.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-4} --timeout ${GUNICORN_TIMEOUT:-120} --access-logfile - --error-logfile -"]
+CMD ["sh", "-c", "case \"$REDIS_URL\" in redis://127.0.0.1*) redis-server --daemonize yes --bind 127.0.0.1 --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru ;; esac; python manage.py migrate --noinput || exit 1; python manage.py ensure_admin || true; python manage.py populate_tools || true; case \"$REDIS_URL\" in redis://127.0.0.1*) celery -A core worker -l warning --pool solo & ;; esac; gunicorn core.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-4} --timeout ${GUNICORN_TIMEOUT:-120} --access-logfile - --error-logfile -"]

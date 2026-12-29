@@ -1316,3 +1316,31 @@ class OutputRating(models.Model):
 
     def __str__(self):
         return f'rating({self.message_id}, {self.rating})'
+
+
+class ComplianceAudit(models.Model):
+    """A finished compliance audit, kept so its owner can reopen it.
+
+    ``result`` holds the findings with their short quotes. The document itself
+    is never stored.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='compliance_audits',
+    )
+    document_name = models.CharField(max_length=255)
+    framework = models.CharField(max_length=50)
+    risk_score = models.PositiveSmallIntegerField()
+    risk_level = models.CharField(max_length=20)
+    issues = models.PositiveSmallIntegerField()
+    result = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'compliance_audits'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', '-created_at'], name='compl_audit_user_idx')]
+
+    def __str__(self):
+        return f'{self.document_name} ({self.framework})'
