@@ -289,6 +289,9 @@ else:
     # Fallback to console backend for development
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
+# Never let a request wait on a mail server that doesn't answer.
+EMAIL_TIMEOUT = 10
+
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com')
 CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com'))
 API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com'))
