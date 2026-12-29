@@ -36,7 +36,7 @@ const HomePage: React.FC = () => {
   usePageTitle(undefined, 'Sovereign — a self-hosted AI agent that audits contracts and policies against GDPR, HIPAA, and SOC 2, running privately on your own AMD Instinct GPUs.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const ctaLink = isAuthenticated ? '/dashboard' : '/register';
+  const ctaLink = isAuthenticated ? '/compliance' : '/register';
   const auditLink = '/compliance';
 
   // Tool categories with their tools
