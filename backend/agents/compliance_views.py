@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Providers a client is allowed to request. Empty string = configured default
 # chain (fireworks -> groq -> amd).
-ALLOWED_PROVIDERS = {'', 'amd', 'fireworks', 'groq', 'openai', 'anthropic', 'ollama'}
+ALLOWED_PROVIDERS = {'', 'amd', 'fireworks', 'groq', 'openrouter', 'openai', 'anthropic', 'ollama'}
 
 MAX_DOCUMENT_CHARS = 100_000
 

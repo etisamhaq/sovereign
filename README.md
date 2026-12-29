@@ -37,6 +37,7 @@ Sovereign runs an open model on **your own AMD Instinct GPUs via vLLM/ROCm**. Yo
 | **AMD Instinct** (vLLM/ROCm) | Confidential documents | Runs on your own GPUs — data never leaves |
 | **Fireworks AI** | Speed over privacy | Managed cloud inference |
 | **Groq** | Fast fallback | Managed cloud inference |
+| **OpenRouter** | Best model available, slower and paid per audit | Managed cloud inference |
 
 The provider layer is a single abstraction with automatic fallback — adding a provider is a one-class change.
 
@@ -63,7 +64,7 @@ Everything runs through the same private inference layer.
 ## Tech stack
 
 **Backend** — Python 3.11 · Django 5.2 + DRF · PostgreSQL · Redis · Celery · gunicorn
-**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Fireworks AI, Groq, OpenAI, Anthropic, Ollama
+**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Fireworks AI, Groq, OpenRouter, OpenAI, Anthropic, Ollama
 **Frontend** — React 18 + TypeScript · Tailwind CSS · React Query · Zustand · Framer Motion
 **Infra** — Docker · WhiteNoise · Railway (backend) · Vercel (frontend)
 
@@ -134,6 +135,7 @@ Seed the tool catalogue (once): `docker-compose -f docker-compose.dev.yml exec b
 | `AGENTS_FALLBACK_PROVIDERS` | comma list, e.g. `groq,amd` |
 | `FIREWORKS_API_KEY` / `FIREWORKS_MODEL` | Fireworks managed inference |
 | `GROQ_API_KEY` / `GROQ_MODEL` | Groq managed inference |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | OpenRouter, used only when picked (default `anthropic/claude-opus-5.6`) |
 | `AMD_VLLM_BASE_URL` / `AMD_VLLM_MODEL` | self-hosted AMD Instinct vLLM endpoint (the private path) |
 | `DATABASE_URL` / `REDIS_URL` | Postgres + Redis |
 | `SECRET_KEY`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | Django / prod |

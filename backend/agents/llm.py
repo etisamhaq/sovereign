@@ -70,6 +70,10 @@ _COST_TABLE: Dict[str, Dict[str, Dict[str, Decimal]]] = {
         'accounts/fireworks/models/llama-v3p1-70b-instruct': {'input': Decimal('0.0009'), 'output': Decimal('0.0009')},
         '__default__':                   {'input': Decimal('0.0009'),  'output': Decimal('0.0009')},
     },
+    'openrouter': {
+        'anthropic/claude-opus-5.6':     {'input': Decimal('0.004'),   'output': Decimal('0.02')},
+        '__default__':                   {'input': Decimal('0.004'),   'output': Decimal('0.02')},
+    },
 }
 
 
@@ -671,6 +675,40 @@ class FireworksProvider(OpenAICompatibleProvider):
         super().__init__()
 
 
+# ─── OpenRouter (managed cloud) — many models behind one key ───────────────
+
+
+class OpenRouterProvider(OpenAICompatibleProvider):
+    """Any OpenRouter model, chosen with ``OPENROUTER_MODEL``."""
+
+    name = 'openrouter'
+    requires_api_key = True
+
+    #: Reasoning models spend output tokens on thinking first. Without extra
+    #: room the answer itself is cut off.
+    REASONING_TOKENS = 8000
+
+    def __init__(self) -> None:
+        self.base_url = (
+            getattr(settings, 'OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1') or ''
+        ).rstrip('/')
+        self.api_key = getattr(settings, 'OPENROUTER_API_KEY', '') or ''
+        self.default_model = getattr(settings, 'OPENROUTER_MODEL', 'anthropic/claude-opus-5.6')
+        super().__init__()
+
+    def _kwargs(self, **kwargs) -> Dict[str, Any]:
+        params = super()._kwargs(**kwargs)
+        # The strongest models reject or ignore a custom temperature.
+        params.pop('temperature', None)
+        params['max_tokens'] += self.REASONING_TOKENS
+        params['extra_body'] = {
+            'reasoning': {'effort': getattr(settings, 'OPENROUTER_REASONING_EFFORT', 'medium')},
+            # Skip hosts that may store prompts or train on them.
+            'provider': {'data_collection': 'deny'},
+        }
+        return params
+
+
 # ─── Router with fallback chain ──────────────────────────────────────────
 
 
@@ -678,6 +716,7 @@ _PROVIDER_CLASSES: Dict[str, type] = {
     'groq': GroqProvider,
     'amd': AMDvLLMProvider,
     'fireworks': FireworksProvider,
+    'openrouter': OpenRouterProvider,
     'openai': OpenAIProvider,
     'anthropic': AnthropicProvider,
     'ollama': OllamaProvider,

@@ -8,6 +8,7 @@ import {
   LockClosedIcon,
   BoltIcon,
   ServerStackIcon,
+  SparklesIcon,
   ArrowDownTrayIcon,
   DocumentMagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
@@ -63,6 +64,13 @@ const PROVIDERS: ProviderOption[] = [
     tagline: 'Fast · managed cloud',
     Icon: BoltIcon,
     accent: 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    tagline: 'Claude Opus 5.6 · cloud',
+    Icon: SparklesIcon,
+    accent: 'border-violet-500 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300',
   },
   {
     id: '',
@@ -253,7 +261,7 @@ export default function CompliancePage() {
             <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
               Where the audit runs. <span className="font-medium text-red-600 dark:text-red-400">AMD Instinct</span> keeps every document on your own hardware.
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
               {PROVIDERS.map(({ id, label, tagline, Icon, accent }) => (
                 <button
                   key={id || 'auto'}

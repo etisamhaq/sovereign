@@ -13,6 +13,7 @@ from agents.llm import (
     LLMError,
     LLMResponse,
     LLMRouter,
+    OpenRouterProvider,
     estimate_cost_usd,
 )
 
@@ -115,3 +116,23 @@ def test_amd_self_hosted_is_zero_cost():
 def test_fireworks_cost_uses_table():
     cost = estimate_cost_usd('fireworks', 'accounts/fireworks/models/llama-v3p1-8b-instruct', 1000, 1000)
     assert cost == Decimal('0.0002') + Decimal('0.0002')
+
+
+# ── OpenRouter ─────────────────────────────────────────────────────────────
+
+
+@override_settings(OPENROUTER_API_KEY='')
+def test_openrouter_requires_api_key():
+    assert llm_module._PROVIDER_CLASSES['openrouter'] is OpenRouterProvider
+    assert OpenRouterProvider().is_configured() is False
+
+
+@override_settings(OPENROUTER_API_KEY='or-secret', OPENROUTER_MODEL='some/model')
+def test_openrouter_request_leaves_room_to_think_and_refuses_data_collection():
+    params = OpenRouterProvider()._kwargs(
+        messages=[], tools=None, tool_choice='auto', temperature=0.0, max_tokens=3000,
+    )
+    assert params['model'] == 'some/model'
+    assert params['max_tokens'] == 11000
+    assert 'temperature' not in params
+    assert params['extra_body']['provider'] == {'data_collection': 'deny'}

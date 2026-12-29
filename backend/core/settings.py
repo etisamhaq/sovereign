@@ -366,6 +366,12 @@ FIREWORKS_API_KEY = os.getenv('FIREWORKS_API_KEY', '')
 FIREWORKS_BASE_URL = os.getenv('FIREWORKS_BASE_URL', 'https://api.fireworks.ai/inference/v1')
 FIREWORKS_MODEL = os.getenv('FIREWORKS_MODEL', 'accounts/fireworks/models/llama-v3p1-8b-instruct')
 
+# ── OpenRouter (managed cloud) — many models behind one key ─────────────────
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', '')
+OPENROUTER_BASE_URL = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
+OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'anthropic/claude-opus-5.6')
+OPENROUTER_REASONING_EFFORT = os.getenv('OPENROUTER_REASONING_EFFORT', 'medium')
+
 # Sentry — initialized in BOTH default and production settings so dev/staging
 # also surface errors. No-ops cleanly when SENTRY_DSN is empty.
 SENTRY_DSN = os.getenv('SENTRY_DSN', '')

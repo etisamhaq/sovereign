@@ -9,6 +9,7 @@
  *   ''         → configured default chain (fireworks → groq → amd)
  *   'amd'      → run privately on the customer's own AMD Instinct GPUs
  *   'fireworks'→ fast managed cloud path
+ *   'openrouter'→ strongest model, managed cloud
  */
 
 import { apiClient } from './api';
