@@ -550,4 +550,4 @@ Covers the SSE parser (split chunks, comments, errors, abort) and the
 
 Need help? Open an issue at
 <https://github.com/etisamhaq/Sovereign-AI-Tools/issues> or email
-support@sovereign.com.
+support@example.com.

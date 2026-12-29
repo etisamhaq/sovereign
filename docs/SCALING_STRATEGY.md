@@ -511,7 +511,7 @@ Performance:
 ## Contact & Support
 
 **Strategy Owner**: [Your Name]  
-**Email**: growth@sovereign.com  
+**Email**: growth@example.com  
 **Slack Channel**: #growth-strategy  
 **Weekly Sync**: Mondays 10am  
 

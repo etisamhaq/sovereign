@@ -45,7 +45,7 @@ def notify_reliability_alert(alert: AgentReliabilityAlert) -> Dict[str, List[str
         send_mail(
             subject=subject,
             message=body,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@sovereign.com'),
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@example.com'),
             recipient_list=[alert.user.email],
             fail_silently=True,
         )

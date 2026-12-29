@@ -3383,7 +3383,7 @@ class ShareResultView(APIView):
             tool_name=tool_name,
             content=content,
         )
-        share_url = f"{getattr(settings, 'FRONTEND_URL', 'https://sovereign.com')}/shared/{shared.share_id}"
+        share_url = f"{getattr(settings, 'FRONTEND_URL', 'https://sovereign-compliance.vercel.app')}/shared/{shared.share_id}"
         return Response({
             'share_id': str(shared.share_id),
             'share_url': share_url,
