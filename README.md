@@ -15,7 +15,7 @@
 | | |
 |---|---|
 | **What it does** | Audits a contract or policy against **GDPR, HIPAA or SOC 2** and returns a risk score plus one finding per rule, each with the regulation reference, the evidence quoted from the document, the gap and a recommendation |
-| **Why it is different** | Inference can run on **your own AMD Instinct GPUs (vLLM on ROCm)**, so confidential documents never reach a third-party API. One toggle switches to Fireworks or Groq when speed matters more than privacy |
+| **Why it is different** | Inference can run on **your own AMD Instinct GPUs (vLLM on ROCm)**, so confidential documents never reach a third-party API. One toggle switches to Groq when speed matters more than privacy |
 | **Rule packs** | 19 cited rules: GDPR (7), HIPAA (6), SOC 2 (6), as plain JSON in `backend/agents/rulesets/`; adding a framework means adding a file |
 | **Deterministic shape** | The LLM judges each rule, but the output always has the same structure (one finding per rule), and the risk score is computed in code, not by the model |
 | **Engineering** | Multi-provider LLM router with automatic fallback, YAML workflow engine, Celery jobs, Redis, PostgreSQL, Docker; 83 automated agent tests |
@@ -35,9 +35,9 @@ Sovereign runs an open model on **your own AMD Instinct GPUs via vLLM/ROCm**. Yo
 | Provider | When to use | Privacy |
 |----------|-------------|---------|
 | **AMD Instinct** (vLLM/ROCm) | Confidential documents | Runs on your own GPUs — data never leaves |
-| **Fireworks AI** | Speed over privacy | Managed cloud inference |
-| **Groq** | Fast fallback | Managed cloud inference |
-| **OpenRouter** | Best model available, slower and paid per audit | Managed cloud inference |
+| **Groq** | Used when AMD is unavailable | Managed cloud inference |
+| **OpenRouter (free models)** | Used when Groq is unavailable too | Managed cloud inference |
+| **OpenRouter (Claude Opus 5.6)** | Only when picked: strongest model, paid per audit | Managed cloud inference |
 
 The provider layer is a single abstraction with automatic fallback — adding a provider is a one-class change.
 
@@ -64,7 +64,7 @@ Everything runs through the same private inference layer.
 ## Tech stack
 
 **Backend** — Python 3.11 · Django 5.2 + DRF · PostgreSQL · Redis · Celery · gunicorn
-**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Fireworks AI, Groq, OpenRouter, OpenAI, Anthropic, Ollama
+**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Groq, OpenRouter, OpenAI, Anthropic, Ollama
 **Frontend** — React 18 + TypeScript · Tailwind CSS · React Query · Zustand · Framer Motion
 **Infra** — Docker · WhiteNoise · Railway (backend) · Vercel (frontend)
 
@@ -78,8 +78,8 @@ flowchart LR
     AUD --> RS[(Rule packs<br/>GDPR / HIPAA / SOC 2)]
     AUD --> R{LLM router<br/>with fallback}
     R -- private --> AMD[vLLM on AMD Instinct<br/>your own GPUs]
-    R -- fast --> FW[Fireworks AI]
-    R -- fallback --> GQ[Groq]
+    R -- fallback 1 --> GQ[Groq]
+    R -- fallback 2 --> OR[OpenRouter free models]
     AUD --> REP[Risk score + cited findings<br/>+ Markdown report]
     API --- PG[(PostgreSQL)]
     API --- RD[(Redis + Celery)]
@@ -95,7 +95,7 @@ Frontend (React, Vercel)
    ▼
 Django API (Railway)
    ├─ agents/                  multi-provider LLM router, agent runner, workflow engine
-   │   ├─ llm.py               AMD / Fireworks / Groq / … providers (one interface)
+   │   ├─ llm.py               AMD / Groq / OpenRouter / … providers (one interface)
    │   ├─ compliance.py        run_audit() + render_report() + registry tools
    │   ├─ rulesets/            gdpr.json · hipaa.json · soc2.json
    │   └─ workflows/           compliance_audit.yaml, …
@@ -117,7 +117,7 @@ Compliance API:
 ## Quick start (local, Docker)
 
 ```bash
-cp backend/.env.example backend/.env   # add FIREWORKS_API_KEY and/or GROQ_API_KEY
+cp backend/.env.example backend/.env   # add GROQ_API_KEY and/or OPENROUTER_API_KEY
 docker-compose -f docker-compose.dev.yml up
 ```
 
@@ -131,11 +131,11 @@ Seed the tool catalogue (once): `docker-compose -f docker-compose.dev.yml exec b
 
 | Variable | Purpose |
 |----------|---------|
-| `AGENTS_DEFAULT_PROVIDER` | `fireworks` \| `groq` \| `amd` (default provider) |
-| `AGENTS_FALLBACK_PROVIDERS` | comma list, e.g. `groq,amd` |
-| `FIREWORKS_API_KEY` / `FIREWORKS_MODEL` | Fireworks managed inference |
+| `AGENTS_DEFAULT_PROVIDER` | first provider tried (default `amd`) |
+| `AGENTS_FALLBACK_PROVIDERS` | tried next, in order (default `groq,openrouter-free`) |
 | `GROQ_API_KEY` / `GROQ_MODEL` | Groq managed inference |
-| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | OpenRouter, used only when picked (default `anthropic/claude-opus-5.6`) |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | OpenRouter key, and the paid model used only when picked |
+| `OPENROUTER_FREE_MODELS` | up to three free models, tried in order |
 | `AMD_VLLM_BASE_URL` / `AMD_VLLM_MODEL` | self-hosted AMD Instinct vLLM endpoint (the private path) |
 | `DATABASE_URL` / `REDIS_URL` | Postgres + Redis |
 | `SECRET_KEY`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | Django / prod |
@@ -147,7 +147,7 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the full deployment checklist
 - **Backend → Railway** (builds `backend/Dockerfile`; runs migrate → seed tools → gunicorn; Postgres + Redis plugins).
 - **Frontend → Vercel** (CRA static build; `frontend/.env.production` points at the Railway API).
 
-> The AMD-private provider runs on **AMD Developer Cloud** (Railway/Vercel have no AMD GPUs); point `AMD_VLLM_BASE_URL` at that endpoint. Fireworks and Groq work from Railway directly.
+> The AMD-private provider runs on **AMD Developer Cloud** (Railway/Vercel have no AMD GPUs); point `AMD_VLLM_BASE_URL` at that endpoint. Groq and OpenRouter work from Railway directly.
 
 ## Testing
 

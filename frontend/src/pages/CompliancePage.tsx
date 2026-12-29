@@ -9,6 +9,7 @@ import {
   BoltIcon,
   ServerStackIcon,
   SparklesIcon,
+  CloudIcon,
   ArrowDownTrayIcon,
   DocumentMagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
@@ -52,32 +53,32 @@ interface ProviderOption {
 
 const PROVIDERS: ProviderOption[] = [
   {
-    id: 'amd',
-    label: 'AMD Instinct',
-    tagline: 'Private · on your own GPUs',
-    Icon: LockClosedIcon,
-    accent: 'border-red-500 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300',
+    id: '',
+    label: 'Automatic',
+    tagline: 'AMD, then Groq, then OpenRouter',
+    Icon: ServerStackIcon,
+    accent: 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300',
   },
   {
-    id: 'fireworks',
-    label: 'Fireworks',
-    tagline: 'Fast · managed cloud',
+    id: 'groq',
+    label: 'Groq',
+    tagline: 'Fast cloud',
     Icon: BoltIcon,
     accent: 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300',
   },
   {
-    id: 'openrouter',
-    label: 'OpenRouter',
-    tagline: 'Claude Opus 5.6 · cloud',
-    Icon: SparklesIcon,
-    accent: 'border-violet-500 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300',
+    id: 'openrouter-free',
+    label: 'OpenRouter free',
+    tagline: 'GLM or Gemma, cloud',
+    Icon: CloudIcon,
+    accent: 'border-sky-500 bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300',
   },
   {
-    id: '',
-    label: 'Auto',
-    tagline: 'Default fallback chain',
-    Icon: ServerStackIcon,
-    accent: 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300',
+    id: 'openrouter',
+    label: 'Claude Opus 5.6',
+    tagline: 'Paid cloud, via OpenRouter',
+    Icon: SparklesIcon,
+    accent: 'border-violet-500 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300',
   },
 ];
 
@@ -119,7 +120,7 @@ export default function CompliancePage() {
 
   const [frameworks, setFrameworks] = useState<Framework[]>([]);
   const [framework, setFramework] = useState('gdpr');
-  const [provider, setProvider] = useState('amd');
+  const [provider, setProvider] = useState('');
   const [documentText, setDocumentText] = useState('');
   const [documentName, setDocumentName] = useState('Acme Privacy Policy');
   const [loading, setLoading] = useState(false);
@@ -259,7 +260,7 @@ export default function CompliancePage() {
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
             <label className="mb-1 block text-sm font-semibold text-gray-900 dark:text-white">Inference provider</label>
             <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-              Where the audit runs. <span className="font-medium text-red-600 dark:text-red-400">AMD Instinct</span> keeps every document on your own hardware.
+              Automatic uses your own AMD GPUs when they are connected. If they are not available, or another choice fails, your document goes to the next cloud provider.
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
               {PROVIDERS.map(({ id, label, tagline, Icon, accent }) => (

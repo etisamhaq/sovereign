@@ -6,7 +6,7 @@ agent audits it against a regulatory framework (GDPR, HIPAA, SOC 2), returning a
 cited, severity-ranked risk report. Inference runs through the multi-provider
 router (:mod:`agents.llm`), so the *same* audit can run privately on the
 customer's own AMD Instinct GPUs (``provider='amd'``) or on a fast managed
-endpoint (``provider='fireworks'``). That toggle is the whole product story:
+endpoint (``provider='groq'``). That toggle is the whole product story:
 confidential documents never have to leave your own hardware.
 
 Two registry tools compose into the ``compliance_audit`` workflow:
@@ -105,7 +105,7 @@ def _router_for(provider: Optional[str]) -> LLMRouter:
     """
     if provider:
         chain: List[str] = []
-        for name in [provider, 'fireworks', 'groq', 'amd']:
+        for name in [provider, 'amd', 'groq', 'openrouter-free']:
             if name and name not in chain:
                 chain.append(name)
         return LLMRouter(chain=chain)
@@ -396,7 +396,7 @@ def list_compliance_frameworks_tool() -> List[Dict[str, Any]]:
             'provider': {
                 'type': 'string',
                 'description': "LLM provider override. Use 'amd' to run privately on AMD Instinct GPUs, "
-                               "'fireworks' for the fast managed path. Empty = configured default.",
+                               "'groq' for the fast managed path. Empty = configured default.",
                 'default': '',
             },
         },

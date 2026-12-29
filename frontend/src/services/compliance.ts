@@ -6,10 +6,11 @@
  * - POST /api/agents/compliance/audit/       — run an audit, returns findings + report
  *
  * The `provider` field is the product's centerpiece:
- *   ''         → configured default chain (fireworks → groq → amd)
- *   'amd'      → run privately on the customer's own AMD Instinct GPUs
- *   'fireworks'→ fast managed cloud path
- *   'openrouter'→ strongest model, managed cloud
+ *   ''         → configured default chain (amd → groq → openrouter-free)
+ *   'amd'      → prefer the customer's own AMD Instinct GPUs
+ *   'groq'     → fast managed cloud
+ *   'openrouter-free' → free models, managed cloud
+ *   'openrouter'      → strongest model, paid, managed cloud
  */
 
 import { apiClient } from './api';

@@ -97,7 +97,7 @@ const PromoVideoSection: React.FC<PromoVideoSectionProps> = ({ ctaLink }) => {
             <ul className="mt-6 space-y-3">
               {[
                 'Upload a contract or policy and pick a framework',
-                'Toggle between AMD-private and Fireworks-fast inference',
+                'Toggle between AMD-private and fast cloud inference',
                 'Get a cited risk report you can export',
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">

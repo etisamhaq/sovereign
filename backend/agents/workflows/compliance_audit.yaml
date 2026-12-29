@@ -4,7 +4,7 @@ description: >
   Audit a contract or policy against a regulatory framework (GDPR, HIPAA, SOC 2)
   and produce a cited, severity-ranked Markdown risk report. Runs through the
   multi-provider router, so the same audit can execute privately on your own AMD
-  Instinct GPUs (provider=amd) or on a fast managed endpoint (provider=fireworks).
+  Instinct GPUs (provider=amd) or on a fast managed endpoint (provider=groq).
 inputs:
   document_text:
     type: string

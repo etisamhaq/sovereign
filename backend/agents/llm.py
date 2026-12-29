@@ -3,10 +3,9 @@ Multi-provider LLM abstraction.
 
 Goals
 -----
-- One interface for chat completions across providers. Sovereign ships two
-  first-class paths: ``amd`` (an open model self-hosted on AMD Instinct GPUs
-  via vLLM/ROCm — the private, data-sovereign path) and ``fireworks`` (managed
-  low-latency cloud). Groq / OpenAI / Anthropic / Ollama remain available.
+- One interface for chat completions across providers. The default order is
+  ``amd`` (an open model self-hosted on AMD Instinct GPUs via vLLM/ROCm — the
+  private path), then ``groq``, then ``openrouter-free`` (both managed cloud).
   Adding a provider is a one-class change.
 - Tool calling parity. The runner uses the OpenAI-compatible
   ``messages + tools + tool_choice`` schema; each provider adapts to it.
@@ -26,6 +25,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence
 
+import httpx
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
@@ -64,11 +64,8 @@ _COST_TABLE: Dict[str, Dict[str, Dict[str, Decimal]]] = {
     'amd': {
         '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
     },
-    'fireworks': {
-        # Fireworks serverless pricing (USD/1K tokens), as of 2026-04.
-        'accounts/fireworks/models/llama-v3p1-8b-instruct':  {'input': Decimal('0.0002'), 'output': Decimal('0.0002')},
-        'accounts/fireworks/models/llama-v3p1-70b-instruct': {'input': Decimal('0.0009'), 'output': Decimal('0.0009')},
-        '__default__':                   {'input': Decimal('0.0009'),  'output': Decimal('0.0009')},
+    'openrouter-free': {
+        '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
     },
     'openrouter': {
         'anthropic/claude-opus-5.6':     {'input': Decimal('0.004'),   'output': Decimal('0.02')},
@@ -137,6 +134,9 @@ class LLMStreamEvent:
     completion_tokens: int = 0
     finish_reason: str = ''
     error: str = ''
+    # Which provider and model actually answered; set by the router.
+    provider: str = ''
+    model: str = ''
 
 
 # ─── Provider interface ──────────────────────────────────────────────────
@@ -496,21 +496,24 @@ class OllamaProvider(BaseLLMProvider):
         )
 
 
-# ─── OpenAI-compatible base (AMD vLLM / Fireworks) ─────────────────────────
+# ─── OpenAI-compatible base (AMD vLLM / OpenRouter) ─────────────────────────
 
 
 class OpenAICompatibleProvider(BaseLLMProvider):
     """Shared implementation for any OpenAI-compatible ``/v1`` endpoint.
 
-    Both self-hosted vLLM (AMD Instinct / ROCm) and Fireworks AI speak the
+    Both self-hosted vLLM (AMD Instinct / ROCm) and OpenRouter speak the
     OpenAI chat-completions protocol, including ``tools``/``tool_choice`` and
     streaming tool-call deltas — so the wire logic is identical to Groq's.
     Subclasses only declare *where* to connect and *which* model to default to.
     """
 
     #: When True, ``is_configured`` also requires a non-empty API key. Managed
-    #: clouds (Fireworks) need one; a private vLLM box usually does not.
+    #: clouds (OpenRouter) need one; a private vLLM box usually does not.
     requires_api_key: bool = False
+
+    #: Seconds to wait for an answer before the router moves on.
+    timeout_s: float = 90
 
     base_url: str = ''
     api_key: str = ''
@@ -525,6 +528,10 @@ class OpenAICompatibleProvider(BaseLLMProvider):
                 self._client = OpenAI(
                     base_url=self.base_url,
                     api_key=self.api_key or 'EMPTY',
+                    # Give up quickly on a host that is down, and leave
+                    # retrying to the router's next provider.
+                    timeout=httpx.Timeout(self.timeout_s, connect=5),
+                    max_retries=0,
                 )
             except Exception as exc:  # pragma: no cover - SDK optional
                 logger.info('%s SDK unavailable: %s', self.name, exc)
@@ -572,7 +579,8 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             prompt_tokens=getattr(usage, 'prompt_tokens', 0) or 0,
             completion_tokens=getattr(usage, 'completion_tokens', 0) or 0,
             provider=self.name,
-            model=params['model'],
+            # The host may answer with a different model than the one asked for.
+            model=getattr(completion, 'model', None) or params['model'],
         )
 
     def stream_chat(self, **kwargs) -> Iterator[LLMStreamEvent]:
@@ -655,26 +663,6 @@ class AMDvLLMProvider(OpenAICompatibleProvider):
         super().__init__()
 
 
-# ─── Fireworks AI (managed cloud) — the low-latency path ───────────────────
-
-
-class FireworksProvider(OpenAICompatibleProvider):
-    """Fireworks AI managed inference (OpenAI-compatible). The fast cloud path."""
-
-    name = 'fireworks'
-    requires_api_key = True
-
-    def __init__(self) -> None:
-        self.base_url = (
-            getattr(settings, 'FIREWORKS_BASE_URL', 'https://api.fireworks.ai/inference/v1') or ''
-        ).rstrip('/')
-        self.api_key = getattr(settings, 'FIREWORKS_API_KEY', '') or ''
-        self.default_model = getattr(
-            settings, 'FIREWORKS_MODEL', 'accounts/fireworks/models/llama-v3p1-8b-instruct'
-        )
-        super().__init__()
-
-
 # ─── OpenRouter (managed cloud) — many models behind one key ───────────────
 
 
@@ -709,14 +697,38 @@ class OpenRouterProvider(OpenAICompatibleProvider):
         return params
 
 
+class OpenRouterFreeProvider(OpenRouterProvider):
+    """OpenRouter's free models, tried in order until one is available.
+
+    Free models are often rate-limited, so OpenRouter is given the whole list
+    and moves to the next one itself.
+    """
+
+    name = 'openrouter-free'
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.models = list(getattr(settings, 'OPENROUTER_FREE_MODELS', []) or [])
+        self.default_model = self.models[0] if self.models else ''
+
+    def is_configured(self) -> bool:
+        return super().is_configured() and bool(getattr(settings, 'OPENROUTER_FREE_MODELS', []))
+
+    def _kwargs(self, **kwargs) -> Dict[str, Any]:
+        params = super()._kwargs(**kwargs)
+        params['extra_body']['models'] = self.models
+        params['extra_body']['reasoning'] = {'effort': 'low'}
+        return params
+
+
 # ─── Router with fallback chain ──────────────────────────────────────────
 
 
 _PROVIDER_CLASSES: Dict[str, type] = {
     'groq': GroqProvider,
     'amd': AMDvLLMProvider,
-    'fireworks': FireworksProvider,
     'openrouter': OpenRouterProvider,
+    'openrouter-free': OpenRouterFreeProvider,
     'openai': OpenAIProvider,
     'anthropic': AnthropicProvider,
     'ollama': OllamaProvider,
@@ -778,16 +790,22 @@ class LLMRouter:
             raise LLMError('No LLM providers are configured')
         last_exc: Optional[Exception] = None
         for provider in chain:
+            started = False
             try:
-                yield from provider.stream_chat(**kwargs)
+                for event in provider.stream_chat(**kwargs):
+                    started = True
+                    event.provider = provider.name
+                    event.model = getattr(provider, 'default_model', '') or ''
+                    yield event
                 return
             except Exception as exc:
                 logger.warning('LLM stream provider %s failed: %s', provider.name, exc)
                 last_exc = exc
-                # Restart on next provider — but only if we haven't yielded yet.
-                # We can't safely retry mid-stream, so the caller sees an error event.
-                yield LLMStreamEvent(type='error', error=str(exc))
-                return
+                # Move to the next provider only if nothing was sent yet. We
+                # can't safely retry mid-stream, so the caller sees an error.
+                if started:
+                    yield LLMStreamEvent(type='error', error=str(exc))
+                    return
         raise LLMError(f'All LLM providers failed: {last_exc}')
 
 

@@ -9,10 +9,10 @@ from django.test import override_settings
 from agents import llm as llm_module
 from agents.llm import (
     AMDvLLMProvider,
-    FireworksProvider,
     LLMError,
     LLMResponse,
     LLMRouter,
+    OpenRouterFreeProvider,
     OpenRouterProvider,
     estimate_cost_usd,
 )
@@ -76,13 +76,11 @@ def test_router_raises_when_all_fail(monkeypatch):
         router.chat(messages=[{'role': 'user', 'content': 'hi'}])
 
 
-# ── AMD + Fireworks providers ──────────────────────────────────────────────
+# ── AMD provider ──────────────────────────────────────────────
 
 
-def test_amd_and_fireworks_are_registered():
-    """Both new providers must be resolvable by the router."""
+def test_amd_is_registered():
     assert llm_module._PROVIDER_CLASSES['amd'] is AMDvLLMProvider
-    assert llm_module._PROVIDER_CLASSES['fireworks'] is FireworksProvider
 
 
 @override_settings(AMD_VLLM_BASE_URL='')
@@ -98,24 +96,9 @@ def test_amd_configured_with_base_url_only():
     assert provider.base_url == 'http://instinct-host:8000/v1'
 
 
-@override_settings(FIREWORKS_API_KEY='', FIREWORKS_BASE_URL='https://api.fireworks.ai/inference/v1')
-def test_fireworks_requires_api_key():
-    assert FireworksProvider().is_configured() is False
-
-
-@override_settings(FIREWORKS_API_KEY='fw-secret', FIREWORKS_BASE_URL='https://api.fireworks.ai/inference/v1')
-def test_fireworks_configured_with_key():
-    assert FireworksProvider().is_configured() is True
-
-
 def test_amd_self_hosted_is_zero_cost():
     """The whole pitch: running on your own AMD GPUs has no per-token cost."""
     assert estimate_cost_usd('amd', 'meta-llama/Llama-3.1-8B-Instruct', 10_000, 10_000) == Decimal('0')
-
-
-def test_fireworks_cost_uses_table():
-    cost = estimate_cost_usd('fireworks', 'accounts/fireworks/models/llama-v3p1-8b-instruct', 1000, 1000)
-    assert cost == Decimal('0.0002') + Decimal('0.0002')
 
 
 # ── OpenRouter ─────────────────────────────────────────────────────────────
@@ -136,3 +119,28 @@ def test_openrouter_request_leaves_room_to_think_and_refuses_data_collection():
     assert params['max_tokens'] == 11000
     assert 'temperature' not in params
     assert params['extra_body']['provider'] == {'data_collection': 'deny'}
+
+
+@override_settings(OPENROUTER_API_KEY='or-secret', OPENROUTER_FREE_MODELS=['a/one:free', 'b/two:free'])
+def test_openrouter_free_sends_every_free_model_and_costs_nothing():
+    params = OpenRouterFreeProvider()._kwargs(
+        messages=[], tools=None, tool_choice='auto', temperature=0.0, max_tokens=3000,
+    )
+    assert params['model'] == 'a/one:free'
+    assert params['extra_body']['models'] == ['a/one:free', 'b/two:free']
+    assert params['extra_body']['provider'] == {'data_collection': 'deny'}
+    assert estimate_cost_usd('openrouter-free', 'a/one:free', 1000, 1000) == Decimal('0')
+
+
+@override_settings(AGENTS_DEFAULT_PROVIDER='amd', AGENTS_FALLBACK_PROVIDERS=['groq', 'openrouter-free'])
+def test_default_order_is_amd_then_groq_then_openrouter_free():
+    assert LLMRouter().chain == ['amd', 'groq', 'openrouter-free']
+
+
+def test_stream_falls_back_when_first_provider_fails_before_answering(monkeypatch):
+    router = LLMRouter(chain=['amd', 'groq'])
+    providers = {'amd': _StubProvider(name='amd', raises=RuntimeError('down')), 'groq': _StubProvider(name='groq')}
+    monkeypatch.setattr(router, '_provider', lambda name: providers[name])
+    events = list(router.stream_chat(messages=[]))
+    assert [e.type for e in events] == ['delta', 'done']
+    assert {e.provider for e in events} == {'groq'}

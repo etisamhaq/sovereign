@@ -17,7 +17,7 @@ from agents.registry import registry
 
 
 class _StubRouter:
-    def __init__(self, content: str, *, provider='fireworks', model='stub-model'):
+    def __init__(self, content: str, *, provider='groq', model='stub-model'):
         self._content = content
         self._provider = provider
         self._model = model
@@ -87,7 +87,7 @@ def test_run_audit_returns_one_finding_per_rule(stub_router):
     ruleset = compliance.load_ruleset('gdpr')
     result = compliance.run_audit('Some privacy policy text.', framework='gdpr')
     assert len(result['findings']) == len(ruleset['rules'])
-    assert result['provider_used'] == 'fireworks'
+    assert result['provider_used'] == 'groq'
     # Order matches the ruleset.
     assert [f['rule_id'] for f in result['findings']] == [r['id'] for r in ruleset['rules']]
 
@@ -209,13 +209,13 @@ def test_compliance_api_audit_and_frameworks(monkeypatch):
     res = client.post('/api/agents/compliance/audit/', {
         'document_text': 'Acme privacy policy text.',
         'framework': 'gdpr',
-        'provider': 'fireworks',
+        'provider': 'groq',
         'document_name': 'Acme Policy',
     }, format='json')
     assert res.status_code == 200, res.content
     body = res.json()
     assert body['framework'] == 'gdpr'
-    assert body['provider_used'] == 'fireworks'
+    assert body['provider_used'] == 'groq'
     assert len(body['findings']) == len(compliance.load_ruleset('gdpr')['rules'])
     assert '# Compliance Audit — Acme Policy' in body['report_markdown']
 

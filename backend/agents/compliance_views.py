@@ -5,8 +5,8 @@ Two endpoints, mounted under ``/api/agents/compliance/``:
 - ``GET  frameworks/`` — list the available regulatory frameworks.
 - ``POST audit/``      — audit a document and return structured findings + a
   Markdown risk report. The ``provider`` field is the demo centerpiece: send
-  ``"amd"`` to run inference privately on AMD Instinct GPUs, or ``"fireworks"``
-  for the fast managed path.
+  ``"amd"`` to prefer your own AMD Instinct GPUs, or ``"groq"`` for the fast
+  managed path. If the choice is unavailable, the default order takes over.
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from .llm import LLMError
 logger = logging.getLogger(__name__)
 
 # Providers a client is allowed to request. Empty string = configured default
-# chain (fireworks -> groq -> amd).
-ALLOWED_PROVIDERS = {'', 'amd', 'fireworks', 'groq', 'openrouter', 'openai', 'anthropic', 'ollama'}
+# chain (amd -> groq -> openrouter-free).
+ALLOWED_PROVIDERS = {'', 'amd', 'groq', 'openrouter', 'openrouter-free', 'openai', 'anthropic', 'ollama'}
 
 MAX_DOCUMENT_CHARS = 100_000
 

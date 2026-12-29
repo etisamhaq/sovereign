@@ -18,7 +18,7 @@ const plans = [
       '20 audits & tool runs per month',
       'GDPR, HIPAA & SOC 2 rulesets',
       'Cited, severity-ranked risk reports',
-      'Fireworks (managed) inference',
+      'Managed cloud inference (Groq, OpenRouter)',
       '12 document & writing tools',
       'Standard processing speed',
     ],
@@ -39,7 +39,7 @@ const plans = [
     features: [
       '2,000 audits & tool runs per month',
       'Self-host on your own AMD Instinct GPUs (private)',
-      'Provider toggle: AMD · Fireworks · Groq',
+      'Provider toggle: AMD · Groq · OpenRouter',
       'All 30+ tools + multi-step agent workflows',
       'Downloadable audit reports (Markdown)',
       'Priority processing speed',

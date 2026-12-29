@@ -203,6 +203,8 @@ class AgentRunner:
                         tool_choice='auto' if tool_schemas else 'none',
                         temperature=0.7, max_tokens=2048,
                     ):
+                        provider_name = evt.provider or provider_name
+                        model_name = evt.model or model_name
                         if evt.type == 'delta':
                             content_buf.append(evt.delta)
                             yield {'type': 'token', 'data': {'delta': evt.delta}}

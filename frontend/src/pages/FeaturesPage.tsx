@@ -35,7 +35,7 @@ const FeaturesPage: React.FC = () => {
     },
     {
       name: 'One toggle, many providers',
-      description: 'Run the same audit on AMD (private), Fireworks (fast), or Groq — with automatic fallback if a provider is down.',
+      description: 'Run the same audit on AMD (private), Groq (fast), or OpenRouter — with automatic fallback if a provider is down.',
       icon: BoltIcon,
     },
     {

@@ -332,13 +332,13 @@ AI_TIMEOUT = int(os.getenv('AI_TIMEOUT', 30))  # 30 seconds default
 # The "agents" app exposes a tool-calling planner that can run any registered
 # AgentTool. Provider choice is layered: Groq is primary; OpenAI / Anthropic /
 # Ollama are fallback only when configured.
-AGENTS_DEFAULT_PROVIDER = os.getenv('AGENTS_DEFAULT_PROVIDER', 'groq')
+AGENTS_DEFAULT_PROVIDER = os.getenv('AGENTS_DEFAULT_PROVIDER', 'amd')
 AGENTS_PLANNER_MODEL = os.getenv('AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
 AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
 AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
 AGENTS_FALLBACK_PROVIDERS = [
     p.strip()
-    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq').split(',')
+    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq,openrouter-free').split(',')
     if p.strip()
 ]
 AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
@@ -361,15 +361,19 @@ AMD_VLLM_BASE_URL = os.getenv('AMD_VLLM_BASE_URL', '')  # e.g. http://<instinct-
 AMD_VLLM_API_KEY = os.getenv('AMD_VLLM_API_KEY', 'EMPTY')
 AMD_VLLM_MODEL = os.getenv('AMD_VLLM_MODEL', 'meta-llama/Llama-3.1-8B-Instruct')
 
-# ── Fireworks AI (managed cloud) — the low-latency path ─────────────────────
-FIREWORKS_API_KEY = os.getenv('FIREWORKS_API_KEY', '')
-FIREWORKS_BASE_URL = os.getenv('FIREWORKS_BASE_URL', 'https://api.fireworks.ai/inference/v1')
-FIREWORKS_MODEL = os.getenv('FIREWORKS_MODEL', 'accounts/fireworks/models/llama-v3p1-8b-instruct')
-
 # ── OpenRouter (managed cloud) — many models behind one key ─────────────────
 OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', '')
 OPENROUTER_BASE_URL = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
 OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'anthropic/claude-opus-5.6')
+# Free models, tried in this order (OpenRouter accepts at most three).
+OPENROUTER_FREE_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        'OPENROUTER_FREE_MODELS',
+        'z-ai/glm-5.3:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free',
+    ).split(',')
+    if m.strip()
+]
 OPENROUTER_REASONING_EFFORT = os.getenv('OPENROUTER_REASONING_EFFORT', 'medium')
 
 # Sentry — initialized in BOTH default and production settings so dev/staging

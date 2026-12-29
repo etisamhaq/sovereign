@@ -129,7 +129,7 @@ const HomePage: React.FC = () => {
     },
     {
       name: 'Provider toggle',
-      description: 'Switch the same audit between AMD-private, Fireworks-fast, and Groq with automatic fallback',
+      description: 'Switch the same audit between AMD-private, Groq, and OpenRouter with automatic fallback',
       icon: BoltIcon,
     },
     {
@@ -142,7 +142,7 @@ const HomePage: React.FC = () => {
   const stats = [
     { label: 'Frameworks: GDPR, HIPAA, SOC 2', value: '3', icon: ShieldCheckIcon },
     { label: 'Documents sent to third-party APIs', value: 'Zero', icon: LockClosedIcon },
-    { label: 'Providers, one toggle: AMD · Fireworks · Groq', value: '3', icon: BoltIcon },
+    { label: 'Providers, one toggle: AMD · Groq · OpenRouter', value: '3', icon: BoltIcon },
   ];
 
   const faqs = [
@@ -152,7 +152,7 @@ const HomePage: React.FC = () => {
     },
     {
       question: 'How is my data kept private?',
-      answer: 'The audit agent runs an open model on your own AMD Instinct GPUs via vLLM/ROCm, so confidential documents are processed entirely inside your infrastructure and never reach a third-party API. A faster managed path (Fireworks) is available when privacy is not the priority — you choose per audit with a single toggle.'
+      answer: 'The audit agent runs an open model on your own AMD Instinct GPUs via vLLM/ROCm, so confidential documents can be processed inside your own infrastructure. If those GPUs are not connected or not available, the audit runs on a cloud provider instead (Groq, then OpenRouter), and the result shows which one was used.'
     },
     {
       question: 'Which regulations can it check?',
@@ -269,7 +269,7 @@ const HomePage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <CheckIcon className="h-5 w-5 text-primary-400" />
-                <span>AMD Instinct + Fireworks, one toggle</span>
+                <span>AMD Instinct, Groq + OpenRouter</span>
               </div>
             </div>
           </motion.div>
@@ -288,7 +288,7 @@ const HomePage: React.FC = () => {
             </p>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-gray-600 dark:text-gray-300">
               The same private, multi-provider agent runtime that powers compliance audits also ships
-              30+ document and research tools — all routed through your own AMD GPUs or Fireworks.
+              30+ document and research tools — all routed through your own AMD GPUs, Groq or OpenRouter.
             </p>
 
             {/* Provider note */}
@@ -300,7 +300,7 @@ const HomePage: React.FC = () => {
             >
               <BoltIcon className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                One runtime, many providers — AMD Instinct, Fireworks, and Groq with automatic fallback.
+                One runtime, many providers — AMD Instinct, Groq, and OpenRouter with automatic fallback.
               </span>
             </motion.div>
           </div>
