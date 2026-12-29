@@ -65,7 +65,7 @@ const PROVIDERS: ProviderOption[] = [
   {
     id: '',
     label: 'Automatic',
-    tagline: 'AMD, then Groq, then OpenRouter',
+    tagline: 'AMD first, then cloud',
     Icon: ServerStackIcon,
     accent: 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300',
   },
@@ -75,6 +75,13 @@ const PROVIDERS: ProviderOption[] = [
     tagline: 'Fast cloud',
     Icon: BoltIcon,
     accent: 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300',
+  },
+  {
+    id: 'cloudflare',
+    label: 'Cloudflare',
+    tagline: 'Open models, cloud',
+    Icon: CloudIcon,
+    accent: 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300',
   },
   {
     id: 'openrouter-free',
@@ -370,7 +377,7 @@ export default function CompliancePage() {
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
             <label className="mb-1 block text-sm font-semibold text-gray-900 dark:text-white">Inference provider</label>
             <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-              Automatic uses your own AMD GPUs when they are connected. If they are not available, or another choice fails, your document goes to the next cloud provider.
+              Automatic uses your own AMD GPUs when they are connected. If they are not available, or another choice fails, your document goes to the next cloud provider: Groq, Cloudflare, then OpenRouter.
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
               {PROVIDERS.map(({ id, label, tagline, Icon, accent }) => (

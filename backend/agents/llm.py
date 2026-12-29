@@ -5,7 +5,8 @@ Goals
 -----
 - One interface for chat completions across providers. The default order is
   ``amd`` (an open model self-hosted on AMD Instinct GPUs via vLLM/ROCm — the
-  private path), then ``groq``, then ``openrouter-free`` (both managed cloud).
+  private path), then ``groq``, ``cloudflare`` and ``openrouter-free`` (all
+  managed cloud).
   Adding a provider is a one-class change.
 - Tool calling parity. The runner uses the OpenAI-compatible
   ``messages + tools + tool_choice`` schema; each provider adapts to it.
@@ -62,6 +63,10 @@ _COST_TABLE: Dict[str, Dict[str, Dict[str, Decimal]]] = {
     },
     # Self-hosted on the customer's own AMD Instinct GPUs — no per-token cost.
     'amd': {
+        '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
+    },
+    # Cloudflare's free daily allowance; requests past it fail instead of billing.
+    'cloudflare': {
         '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
     },
     'openrouter-free': {
@@ -721,6 +726,55 @@ class OpenRouterFreeProvider(OpenRouterProvider):
         return params
 
 
+# ─── Cloudflare Workers AI (managed cloud) ─────────────────────────────────
+
+
+class CloudflareProvider(OpenAICompatibleProvider):
+    """Open models on Cloudflare Workers AI, which has a free daily allowance.
+
+    Cloudflare does not train on the content it processes. The models in
+    ``CLOUDFLARE_MODELS`` are tried in order when one is refused or busy.
+    """
+
+    name = 'cloudflare'
+    requires_api_key = True
+    # Short enough that a hung request leaves time for the next provider.
+    timeout_s = 60
+
+    #: Room for the hidden thinking these models do before they answer.
+    REASONING_TOKENS = 4000
+
+    def __init__(self) -> None:
+        account = getattr(settings, 'CLOUDFLARE_ACCOUNT_ID', '') or ''
+        self.models = list(getattr(settings, 'CLOUDFLARE_MODELS', []) or [])
+        if account and self.models:
+            self.base_url = f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1'
+        self.api_key = getattr(settings, 'CLOUDFLARE_API_TOKEN', '') or ''
+        self.default_model = self.models[0] if self.models else ''
+        super().__init__()
+
+    def _kwargs(self, **kwargs) -> Dict[str, Any]:
+        params = super()._kwargs(**kwargs)
+        params['max_tokens'] += self.REASONING_TOKENS
+        return params
+
+    def chat(self, **kwargs) -> LLMResponse:
+        from openai import APIStatusError, AuthenticationError, PermissionDeniedError
+
+        asked_for = kwargs.pop('model', None)
+        models = [asked_for] if asked_for in self.models else self.models
+        last_exc: Optional[Exception] = None
+        for model in models:
+            try:
+                return super().chat(model=model, **kwargs)
+            except (AuthenticationError, PermissionDeniedError):
+                raise  # the token is the problem, not the model
+            except APIStatusError as exc:
+                logger.info('Cloudflare model %s refused: %s', model, exc)
+                last_exc = exc
+        raise last_exc or LLMError('cloudflare provider not configured')
+
+
 # ─── Router with fallback chain ──────────────────────────────────────────
 
 
@@ -729,6 +783,7 @@ _PROVIDER_CLASSES: Dict[str, type] = {
     'amd': AMDvLLMProvider,
     'openrouter': OpenRouterProvider,
     'openrouter-free': OpenRouterFreeProvider,
+    'cloudflare': CloudflareProvider,
     'openai': OpenAIProvider,
     'anthropic': AnthropicProvider,
     'ollama': OllamaProvider,

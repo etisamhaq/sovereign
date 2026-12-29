@@ -8,9 +8,10 @@
  * - /api/agents/compliance/audits/           — the user's saved audits
  *
  * The `provider` field is the product's centerpiece:
- *   ''         → configured default chain (amd → groq → openrouter-free)
+ *   ''         → configured default chain (amd → groq → cloudflare → openrouter-free)
  *   'amd'      → prefer the customer's own AMD Instinct GPUs
  *   'groq'     → fast managed cloud
+ *   'cloudflare' → open models, managed cloud
  *   'openrouter-free' → free models, managed cloud
  *   'openrouter'      → strongest model, paid, managed cloud
  */

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
 from django.test import override_settings
 
 from agents import llm as llm_module
@@ -135,6 +136,55 @@ def test_openrouter_free_sends_every_free_model_and_costs_nothing():
 @override_settings(AGENTS_DEFAULT_PROVIDER='amd', AGENTS_FALLBACK_PROVIDERS=['groq', 'openrouter-free'])
 def test_default_order_is_amd_then_groq_then_openrouter_free():
     assert LLMRouter().chain == ['amd', 'groq', 'openrouter-free']
+
+
+# ── Cloudflare ─────────────────────────────────────────────────────────────
+
+_CLOUDFLARE = dict(CLOUDFLARE_ACCOUNT_ID='acc', CLOUDFLARE_API_TOKEN='cf-secret', CLOUDFLARE_MODELS=['@cf/a', '@cf/b'])
+
+
+def _status_error(code):
+    import httpx
+    import openai
+    cls = {401: openai.AuthenticationError, 429: openai.RateLimitError}[code]
+    return cls('no', response=httpx.Response(code, request=httpx.Request('POST', 'http://x')), body=None)
+
+
+def _cloudflare_calls(monkeypatch, outcomes):
+    calls = []
+
+    def fake_chat(self, **kwargs):
+        calls.append(kwargs['model'])
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(llm_module.OpenAICompatibleProvider, 'chat', fake_chat)
+    return calls
+
+
+@pytest.mark.parametrize('missing', ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'])
+def test_cloudflare_needs_account_and_token(missing):
+    with override_settings(**{**_CLOUDFLARE, missing: ''}):
+        assert llm_module.CloudflareProvider().is_configured() is False
+
+
+@override_settings(**_CLOUDFLARE)
+def test_cloudflare_moves_to_its_next_model_when_one_is_refused(monkeypatch):
+    provider = llm_module.CloudflareProvider()
+    assert provider.is_configured() and provider.base_url.endswith('/accounts/acc/ai/v1')
+    calls = _cloudflare_calls(monkeypatch, [_status_error(429), 'answer'])
+    assert provider.chat(model='someone-elses-model', messages=[]) == 'answer'
+    assert calls == ['@cf/a', '@cf/b']
+
+
+@override_settings(**_CLOUDFLARE)
+def test_cloudflare_stops_at_once_when_the_token_is_refused(monkeypatch):
+    calls = _cloudflare_calls(monkeypatch, [_status_error(401)])
+    with pytest.raises(Exception):
+        llm_module.CloudflareProvider().chat(messages=[])
+    assert calls == ['@cf/a']
 
 
 def test_stream_falls_back_when_first_provider_fails_before_answering(monkeypatch):

@@ -6,11 +6,11 @@
 ![Django](https://img.shields.io/badge/Django-5.2%20%2B%20DRF-092E20.svg)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB.svg)
 ![vLLM](https://img.shields.io/badge/Inference-vLLM%20on%20AMD%20Instinct-ED1C24.svg)
-![Tests](https://img.shields.io/badge/Backend%20tests-462-success.svg)
+![Tests](https://img.shields.io/badge/Backend%20tests-466-success.svg)
 
 **[Live site](https://sovereign-compliance.vercel.app)** | **[Demo video](https://www.youtube.com/watch?v=pOuu0PAxCQk)**
 
-> **The live site is a demo.** It has no AMD GPU connected, so documents you audit there are sent to a cloud AI provider (Groq, or OpenRouter as a backup). Don't upload confidential documents to it. To keep documents private, host Sovereign yourself, connect your own AMD server and [turn off the cloud fallback](#keeping-documents-private).
+> **The live site is a demo.** It has no AMD GPU connected, so documents you audit there are sent to a cloud AI provider (Groq, with Cloudflare and OpenRouter as backups). Don't upload confidential documents to it. To keep documents private, host Sovereign yourself, connect your own AMD server and [turn off the cloud fallback](#keeping-documents-private).
 
 ## Demo video
 
@@ -60,7 +60,8 @@ Sovereign can run an open model on **your own AMD Instinct GPUs through vLLM and
 |----------|-------------|---------|
 | **AMD Instinct** (vLLM/ROCm) | Confidential documents | Runs on your own GPUs — data never leaves |
 | **Groq** | Used when AMD is unavailable | Managed cloud inference |
-| **OpenRouter (free models)** | Used when Groq is unavailable too | Managed cloud inference |
+| **Cloudflare Workers AI** | Used when Groq is unavailable; free daily allowance | Managed cloud inference |
+| **OpenRouter (free models)** | Used when Cloudflare is unavailable too | Managed cloud inference |
 | **OpenRouter (Claude Opus 5.6)** | Only when picked: strongest model, paid per audit | Managed cloud inference |
 
 The provider layer is a single abstraction with automatic fallback — adding a provider is a one-class change.
@@ -74,6 +75,7 @@ AMD_VLLM_BASE_URL=https://your-amd-server/v1
 AGENTS_DEFAULT_PROVIDER=amd
 AGENTS_FALLBACK_PROVIDERS=
 GROQ_API_KEY=
+CLOUDFLARE_API_TOKEN=
 OPENROUTER_API_KEY=
 ```
 
@@ -95,7 +97,7 @@ The codebase also includes a streaming chat agent, 30+ writing and research tool
 ## Tech stack
 
 **Backend** — Python 3.11 · Django 5.2 + DRF · PostgreSQL · Redis · Celery · gunicorn
-**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Groq, OpenRouter, OpenAI, Anthropic, Ollama
+**AI** — multi-provider router (`backend/agents/llm.py`): AMD Instinct (vLLM/ROCm, OpenAI-compatible), Groq, Cloudflare Workers AI, OpenRouter, OpenAI, Anthropic, Ollama
 **Frontend** — React 19 + TypeScript · Tailwind CSS · React Query · Zustand · Framer Motion
 **Infra** — Docker · WhiteNoise · Railway (backend) · Vercel (frontend)
 
@@ -110,7 +112,8 @@ flowchart LR
     AUD --> R{LLM router<br/>with fallback}
     R -- private --> AMD[vLLM on AMD Instinct<br/>your own GPUs]
     R -- fallback 1 --> GQ[Groq]
-    R -- fallback 2 --> OR[OpenRouter free models]
+    R -- fallback 2 --> CF[Cloudflare Workers AI]
+    R -- fallback 3 --> OR[OpenRouter free models]
     AUD --> REP[Risk score + cited findings<br/>PDF + Markdown report]
     API --- PG[(PostgreSQL)]
     API --- RD[(Redis + Celery)]
@@ -126,7 +129,7 @@ Frontend (React, Vercel)
    ▼
 Django API (Railway)
    ├─ agents/                  multi-provider LLM router, agent runner, workflow engine
-   │   ├─ llm.py               AMD / Groq / OpenRouter / … providers (one interface)
+   │   ├─ llm.py               AMD / Groq / Cloudflare / OpenRouter / … providers (one interface)
    │   ├─ compliance.py        run_audit() + render_report() + registry tools
    │   ├─ documents.py         reads PDF, Word and text files
    │   ├─ report_pdf.py        PDF reports
@@ -154,7 +157,7 @@ Compliance API:
 ## Quick start (local, Docker)
 
 ```bash
-cp backend/.env.example backend/.env   # add GROQ_API_KEY and/or OPENROUTER_API_KEY
+cp backend/.env.example backend/.env   # add at least one provider's key
 docker-compose -f docker-compose.dev.yml up
 ```
 
@@ -169,8 +172,10 @@ Seed the tool catalogue (once): `docker-compose -f docker-compose.dev.yml exec b
 | Variable | Purpose |
 |----------|---------|
 | `AGENTS_DEFAULT_PROVIDER` | first provider tried (default `amd`) |
-| `AGENTS_FALLBACK_PROVIDERS` | tried next, in order (default `groq,openrouter-free`) |
+| `AGENTS_FALLBACK_PROVIDERS` | tried next, in order (default `groq,cloudflare,openrouter-free`) |
 | `GROQ_API_KEY` / `GROQ_MODEL` | Groq managed inference |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | Cloudflare Workers AI; both are needed |
+| `CLOUDFLARE_MODELS` | Cloudflare models, tried in order |
 | `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | OpenRouter key, and the paid model used only when picked |
 | `OPENROUTER_FREE_MODELS` | up to three free models, tried in order |
 | `AMD_VLLM_BASE_URL` / `AMD_VLLM_MODEL` | self-hosted AMD Instinct vLLM endpoint (the private path) |
@@ -186,7 +191,7 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the full deployment checklist
 - **Backend → Railway** (builds `backend/Dockerfile`; runs migrate → seed tools → gunicorn; Postgres + Redis plugins).
 - **Frontend → Vercel** (CRA static build; `frontend/.env.production` points at the Railway API).
 
-> The AMD-private provider runs on **AMD Developer Cloud** (Railway/Vercel have no AMD GPUs); point `AMD_VLLM_BASE_URL` at that endpoint. Groq and OpenRouter work from Railway directly.
+> The AMD-private provider runs on **AMD Developer Cloud** (Railway/Vercel have no AMD GPUs); point `AMD_VLLM_BASE_URL` at that endpoint. Groq, Cloudflare and OpenRouter work from Railway directly.
 
 ## Testing
 

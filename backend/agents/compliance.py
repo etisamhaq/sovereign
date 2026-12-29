@@ -120,7 +120,7 @@ def _router_for(provider: Optional[str]) -> LLMRouter:
     """
     if provider:
         chain: List[str] = []
-        for name in [provider, 'amd', 'groq', 'openrouter-free']:
+        for name in [provider, 'amd', 'groq', 'cloudflare', 'openrouter-free']:
             if name and name not in chain:
                 chain.append(name)
         return LLMRouter(chain=chain)

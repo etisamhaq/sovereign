@@ -34,8 +34,8 @@ from .report_pdf import render_pdf
 logger = logging.getLogger(__name__)
 
 # Providers a client is allowed to request. Empty string = configured default
-# chain (amd -> groq -> openrouter-free).
-ALLOWED_PROVIDERS = {'', 'amd', 'groq', 'openrouter', 'openrouter-free', 'openai', 'anthropic', 'ollama'}
+# chain (amd -> groq -> cloudflare -> openrouter-free).
+ALLOWED_PROVIDERS = {'', 'amd', 'groq', 'cloudflare', 'openrouter', 'openrouter-free', 'openai', 'anthropic', 'ollama'}
 
 MAX_DOCUMENT_CHARS = 100_000
 

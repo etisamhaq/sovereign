@@ -342,7 +342,7 @@ AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
 AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
 AGENTS_FALLBACK_PROVIDERS = [
     p.strip()
-    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq,openrouter-free').split(',')
+    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq,cloudflare,openrouter-free').split(',')
     if p.strip()
 ]
 AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
@@ -366,6 +366,19 @@ AMD_VLLM_API_KEY = os.getenv('AMD_VLLM_API_KEY', 'EMPTY')
 AMD_VLLM_MODEL = os.getenv('AMD_VLLM_MODEL', 'meta-llama/Llama-3.1-8B-Instruct')
 
 # ── OpenRouter (managed cloud) — many models behind one key ─────────────────
+# Cloudflare Workers AI. Both values are needed; the free plan includes a daily
+# allowance shared by all models. Models are tried in order.
+CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip()
+CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN', '').strip()
+CLOUDFLARE_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        'CLOUDFLARE_MODELS',
+        '@cf/openai/gpt-oss-120b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/openai/gpt-oss-20b',
+    ).split(',')
+    if m.strip()
+]
+
 OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', '')
 OPENROUTER_BASE_URL = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
 OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'anthropic/claude-opus-5.6')
