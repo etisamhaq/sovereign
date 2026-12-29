@@ -204,7 +204,7 @@ class GroqProvider(BaseLLMProvider):
         from .pool import get_groq_pool
 
         self._pool = get_groq_pool()
-        self.default_model = getattr(settings, 'AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
+        self.default_model = getattr(settings, 'AGENTS_PLANNER_MODEL', 'openai/gpt-oss-120b')
 
     def is_configured(self) -> bool:
         return bool(getattr(settings, 'GROQ_API_KEY', None))

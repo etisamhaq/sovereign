@@ -34,7 +34,7 @@ class ContentRepurposerService:
         self.groq_client = (
             Groq(api_key=settings.GROQ_API_KEY) if settings.GROQ_API_KEY else None
         )
-        self.model = getattr(settings, "GROQ_MODEL", "mixtral-8x7b-32768")
+        self.model = settings.GROQ_MODEL
         self.max_audio_size = 25 * 1024 * 1024  # Groq Whisper 25 MB limit
         self.max_video_duration = 3600           # 1 hour
         self.cache_ttl = 86400 * 3               # 3 days
