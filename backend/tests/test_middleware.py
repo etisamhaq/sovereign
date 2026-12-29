@@ -3,11 +3,13 @@ Unit tests for custom middleware classes.
 """
 import pytest
 from unittest.mock import patch, MagicMock, PropertyMock
+from django.core.cache import cache
 from django.test import RequestFactory, override_settings
 from django.http import JsonResponse, HttpResponse
 from django.contrib.auth.models import AnonymousUser
 
 from core.middleware import (
+    ClientIPMiddleware,
     RateLimitMiddleware,
     UsageTrackingMiddleware,
     SecurityHeadersMiddleware,
@@ -147,118 +149,80 @@ class TestAPILoggingMiddleware:
             mock_logger.error.assert_not_called()
 
 
+# ── ClientIPMiddleware ─────────────────────────────────────────────
+
+class TestClientIPMiddleware:
+    def _ip(self, rf, get_response, **headers):
+        request = rf.get("/api/tools/", REMOTE_ADDR="100.64.0.7", **headers)
+        ClientIPMiddleware(get_response).process_request(request)
+        assert "HTTP_X_FORWARDED_FOR" not in request.META
+        return request.META["REMOTE_ADDR"]
+
+    @override_settings(CLIENT_IP_HEADER="HTTP_X_REAL_IP")
+    def test_uses_the_header_our_proxy_sets(self, rf, get_response):
+        assert self._ip(rf, get_response, HTTP_X_REAL_IP="203.0.113.9", HTTP_X_FORWARDED_FOR="1.2.3.4") == "203.0.113.9"
+
+    @override_settings(CLIENT_IP_HEADER="HTTP_X_REAL_IP")
+    def test_ignores_a_malformed_address(self, rf, get_response):
+        assert self._ip(rf, get_response, HTTP_X_REAL_IP="not-an-ip") == "100.64.0.7"
+
+    @override_settings(CLIENT_IP_HEADER="")
+    def test_trusts_no_header_without_a_proxy(self, rf, get_response):
+        assert self._ip(rf, get_response, HTTP_X_REAL_IP="1.2.3.4", HTTP_X_FORWARDED_FOR="1.2.3.4") == "100.64.0.7"
+
+
 # ── RateLimitMiddleware ────────────────────────────────────────────
 
 class TestRateLimitMiddleware:
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_allows_requests_under_limit(self, rf, get_response, user):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/api/tools/")
-        request.user = user
+    @pytest.fixture(autouse=True)
+    def _limits(self, settings):
+        settings.RATE_LIMIT_FREE = {"requests": 5, "window": 60}
+        settings.RATE_LIMIT_PRO = {"requests": 200, "window": 60}
+        settings.RATE_LIMIT_ANONYMOUS = {"requests": 3, "window": 60}
+        cache.clear()
+        yield
+        cache.clear()
 
+    def _hit(self, rf, get_response, path, user=None, ip="192.168.1.1", times=1):
+        """Send requests and return the last result (None means allowed)."""
+        for _ in range(times):
+            request = rf.get(path, REMOTE_ADDR=ip)
+            request.user = user or AnonymousUser()
+            result = RateLimitMiddleware(get_response).process_request(request)
+        return result
+
+    def test_allows_up_to_the_limit_then_blocks(self, rf, get_response, user):
+        assert self._hit(rf, get_response, "/api/tools/", user, times=5) is None
+        blocked = self._hit(rf, get_response, "/api/tools/", user)
+        assert isinstance(blocked, JsonResponse)
+        assert blocked.status_code == 429
+
+    def test_browsing_does_not_use_up_the_sign_in_allowance(self, rf, get_response):
+        assert self._hit(rf, get_response, "/api/community/posts/", times=60) is None
+        assert self._hit(rf, get_response, "/api/auth/login/") is None
+
+    def test_sign_in_has_its_own_limit(self, rf, get_response):
+        assert self._hit(rf, get_response, "/api/auth/login/", times=20) is None
+        assert self._hit(rf, get_response, "/api/auth/login/").status_code == 429
+
+    def test_audits_are_limited(self, rf, get_response, user):
+        assert self._hit(rf, get_response, "/api/agents/compliance/audit/", user, times=30) is None
+        assert self._hit(rf, get_response, "/api/agents/compliance/audit/", user).status_code == 429
+
+    def test_visitors_are_counted_separately(self, rf, get_response):
+        assert self._hit(rf, get_response, "/api/tools/", ip="10.0.0.1", times=4).status_code == 429
+        assert self._hit(rf, get_response, "/api/tools/", ip="10.0.0.2") is None
+
+    def test_later_requests_do_not_extend_the_window(self, rf, get_response):
         with patch("core.middleware.cache") as mock_cache:
-            mock_cache.get.return_value = 0  # No previous requests
-            result = middleware.process_request(request)
-            assert result is None  # None means continue processing
+            mock_cache.add.return_value = False
+            mock_cache.incr.return_value = 2
+            assert self._hit(rf, get_response, "/api/tools/") is None
+            mock_cache.set.assert_not_called()
 
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_blocks_requests_over_limit(self, rf, get_response, user):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/api/tools/")
-        request.user = user
-
-        with patch("core.middleware.cache") as mock_cache:
-            mock_cache.get.return_value = 999  # Way over limit
-            result = middleware.process_request(request)
-            assert isinstance(result, JsonResponse)
-            assert result.status_code == 429
-
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_skips_static_files(self, rf, get_response, user):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/static/app.js")
-        request.user = user
-
-        result = middleware.process_request(request)
-        assert result is None
-
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_skips_admin(self, rf, get_response, user):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/admin/")
-        request.user = user
-
-        result = middleware.process_request(request)
-        assert result is None
-
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_anonymous_user_uses_ip(self, rf, get_response):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/api/tools/")
-        request.user = AnonymousUser()
-        request.META["REMOTE_ADDR"] = "192.168.1.1"
-
-        with patch("core.middleware.cache") as mock_cache:
-            mock_cache.get.return_value = 0
-            result = middleware.process_request(request)
-            assert result is None
-            # Verify cache key uses IP
-            cache_key = mock_cache.set.call_args[0][0]
-            assert "ip_192.168.1.1" in cache_key
-
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_forwarded_for_ip(self, rf, get_response):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.get("/api/tools/")
-        request.user = AnonymousUser()
-        request.META["HTTP_X_FORWARDED_FOR"] = "10.0.0.1, 192.168.1.1"
-
-        with patch("core.middleware.cache") as mock_cache:
-            mock_cache.get.return_value = 0
-            result = middleware.process_request(request)
-            assert result is None
-            cache_key = mock_cache.set.call_args[0][0]
-            assert "ip_10.0.0.1" in cache_key
-
-    @override_settings(
-        RATE_LIMIT_FREE={"requests": 50, "window": 60},
-        RATE_LIMIT_PRO={"requests": 200, "window": 60},
-        RATE_LIMIT_ANONYMOUS={"requests": 20, "window": 60},
-    )
-    def test_login_endpoint_specific_limit(self, rf, get_response, user):
-        middleware = RateLimitMiddleware(get_response)
-        request = rf.post("/api/auth/login/")
-        request.user = user
-
-        with patch("core.middleware.cache") as mock_cache:
-            mock_cache.get.return_value = 21  # Over login limit of 20
-            result = middleware.process_request(request)
-            assert isinstance(result, JsonResponse)
-            assert result.status_code == 429
+    @pytest.mark.parametrize("path", ["/static/app.js", "/admin/", "/health"])
+    def test_skips_static_admin_and_health(self, rf, get_response, path):
+        assert self._hit(rf, get_response, path, times=150) is None
 
 
 # ── UsageTrackingMiddleware ────────────────────────────────────────
@@ -319,14 +283,6 @@ class TestUsageTrackingMiddleware:
 
         ip = middleware.get_client_ip(request)
         assert ip == "192.168.1.100"
-
-    def test_get_client_ip_from_forwarded(self, rf, get_response):
-        middleware = UsageTrackingMiddleware(get_response)
-        request = rf.get("/api/tools/")
-        request.META["HTTP_X_FORWARDED_FOR"] = "10.0.0.5, 192.168.1.1"
-
-        ip = middleware.get_client_ip(request)
-        assert ip == "10.0.0.5"
 
     def test_handles_missing_start_time(self, rf, get_response):
         middleware = UsageTrackingMiddleware(get_response)

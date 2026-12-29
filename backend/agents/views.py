@@ -146,8 +146,7 @@ def _record_workspace_audit_event(
     ip_address = ''
     user_agent = ''
     if request is not None:
-        forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
-        ip_address = (forwarded.split(',')[0] if forwarded else request.META.get('REMOTE_ADDR', ''))[:64]
+        ip_address = (request.META.get('REMOTE_ADDR') or '')[:64]
         user_agent = (request.META.get('HTTP_USER_AGENT', '') or '')[:255]
 
     AgentWorkspaceAuditEvent.objects.create(

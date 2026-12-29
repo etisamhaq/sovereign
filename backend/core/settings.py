@@ -55,6 +55,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so everything after it sees the visitor's real address.
+    'core.middleware.ClientIPMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -292,15 +294,15 @@ else:
 # Never let a request wait on a mail server that doesn't answer.
 EMAIL_TIMEOUT = 10
 
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com')
-CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com'))
-API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com'))
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com')
+CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com'))
+API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com'))
 
 # Frontend URL for email links (verification, password reset, etc.)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 
 # Public site URL for sitemaps and canonical links
-SITE_URL = os.getenv('SITE_URL', 'https://sovereign.com')
+SITE_URL = os.getenv('SITE_URL', 'https://sovereign-compliance.vercel.app')
 
 # Google OAuth
 GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
@@ -395,6 +397,10 @@ if SENTRY_DSN:
         )
     except Exception:  # pragma: no cover - sentry optional
         pass
+
+# Header our proxy overwrites with the visitor's address (see ClientIPMiddleware).
+# Empty by default: without a proxy, a visitor could set it themselves.
+CLIENT_IP_HEADER = os.getenv('CLIENT_IP_HEADER', '')
 
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {
@@ -491,7 +497,7 @@ PREMIUM_TOOL_SLUGS = [
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = os.getenv(
     'CSRF_TRUSTED_ORIGINS',
-    'https://sovereign.com,https://www.sovereign.com,http://sovereign.com,http://www.sovereign.com'
+    'https://sovereign-compliance.vercel.app'
 ).split(',')
 
 # Security Settings (for production)

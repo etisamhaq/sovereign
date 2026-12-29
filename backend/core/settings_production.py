@@ -13,7 +13,7 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     o for o in os.getenv(
         'CORS_ALLOWED_ORIGINS',
-        'https://sovereign.com,https://www.sovereign.com'
+        'https://sovereign-compliance.vercel.app'
     ).split(',') if o
 ]
 # Allow any Vercel deployment of this app (preview + production URLs are *.vercel.app).
@@ -22,6 +22,9 @@ CORS_ALLOWED_ORIGIN_REGEXES = [r'^https://.*\.vercel\.app$']
 CSRF_TRUSTED_ORIGINS = [
     o for o in os.getenv('CSRF_TRUSTED_ORIGINS', 'https://*.vercel.app').split(',') if o
 ]
+
+# Railway and our nginx config both overwrite X-Real-IP on every request.
+CLIENT_IP_HEADER = os.getenv('CLIENT_IP_HEADER', 'HTTP_X_REAL_IP')
 
 # Database - Use DATABASE_URL from environment
 DATABASES = {
@@ -79,7 +82,7 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'apikey')
 EMAIL_HOST_PASSWORD = os.getenv('SENDGRID_API_KEY')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@sovereign.com')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@example.com')
 
 # Sentry for error tracking
 if os.getenv('SENTRY_DSN'):

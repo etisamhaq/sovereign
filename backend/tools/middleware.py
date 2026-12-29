@@ -144,12 +144,7 @@ class RateLimitMiddleware(MiddlewareMixin):
 
     def _get_client_ip(self, request) -> str:
         """Get client IP address"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return request.META.get('REMOTE_ADDR')  # set by core.middleware.ClientIPMiddleware
 
     def _check_global_limits(self, client_id: str, user_tier: str) -> bool:
         """Check if client has exceeded global rate limits"""
