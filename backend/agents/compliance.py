@@ -168,6 +168,21 @@ def _build_user_prompt(document_text: str, ruleset: Dict[str, Any]) -> str:
     )
 
 
+def _parse_audit(text: str, ruleset: Dict[str, Any]) -> List[Any]:
+    """Parse a model's audit, raising ``ValueError`` if it is unusable.
+
+    An answer that matches none of the rules is rejected too: otherwise it
+    would be reported as a real audit with every rule "not addressed".
+    """
+    raw = _extract_json_array(text)
+    rule_ids = {r['id'] for r in ruleset['rules']}
+    if not isinstance(raw, list) or not any(
+        isinstance(item, dict) and str(item.get('rule_id')) in rule_ids for item in raw
+    ):
+        raise ValueError('the answer matches none of the rules')
+    return raw
+
+
 def _normalize_findings(
     raw: Any, ruleset: Dict[str, Any]
 ) -> List[Dict[str, Any]]:
@@ -272,9 +287,11 @@ def run_audit(
         model=None,
         temperature=0.0,
         max_tokens=3000,
+        # An unreadable answer moves on to the next provider.
+        validate=lambda res: _parse_audit(res.content, ruleset),
     )
     try:
-        raw = _extract_json_array(response.content)
+        raw = _parse_audit(response.content, ruleset)
     except ValueError as exc:
         raise LLMError(f'Could not parse audit response: {exc}') from exc
 

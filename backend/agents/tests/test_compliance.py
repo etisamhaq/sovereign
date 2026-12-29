@@ -12,7 +12,7 @@ import json
 import pytest
 
 from agents import compliance
-from agents.llm import LLMResponse
+from agents.llm import LLMError, LLMResponse, LLMRouter
 from agents.registry import registry
 
 
@@ -182,6 +182,48 @@ def test_compliance_audit_workflow_end_to_end(monkeypatch):
     assert run.status == 'completed'
     # The intermediate audit step produced the structured dict the report consumed.
     assert run.outputs['state']['steps']['audit']['output']['framework'] == 'gdpr'
+
+
+# ─── unusable answers ─────────────────────────────────────────────────────
+
+class _FakeProvider:
+    def __init__(self, name, content):
+        self.name, self.content, self.calls = name, content, 0
+
+    def is_configured(self):
+        return True
+
+    def chat(self, **kwargs):
+        self.calls += 1
+        return LLMResponse(content=self.content, provider=self.name, model='m')
+
+
+def _router_with(monkeypatch, *providers):
+    router = LLMRouter(chain=[p.name for p in providers])
+    router._cache = {p.name: p for p in providers}
+    monkeypatch.setattr(compliance, 'get_router', lambda: router)
+
+
+@pytest.mark.parametrize('bad', [
+    '',
+    'Sorry, I cannot help with that.',
+    '[{"rule_id": "gdpr-lawful-basis", "status": "comp',
+    '[]',
+    '{"status": "ok"}',
+    '[{"rule_id": "made-up-rule", "status": "compliant"}]',
+])
+def test_unusable_answer_moves_to_next_provider(monkeypatch, bad):
+    first, second = _FakeProvider('groq', bad), _FakeProvider('openrouter-free', _CANNED)
+    _router_with(monkeypatch, first, second)
+    result = compliance.run_audit('Some privacy policy text.', framework='gdpr')
+    assert result['provider_used'] == 'openrouter-free'
+    assert (first.calls, second.calls) == (1, 1)
+
+
+def test_audit_fails_clearly_when_every_answer_is_unusable(monkeypatch):
+    _router_with(monkeypatch, _FakeProvider('groq', 'no'), _FakeProvider('openrouter-free', '[]'))
+    with pytest.raises(LLMError):
+        compliance.run_audit('Some privacy policy text.', framework='gdpr')
 
 
 # ─── REST API ──────────────────────────────────────────────────────────────

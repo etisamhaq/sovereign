@@ -23,7 +23,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence
 
 import httpx
 from django.conf import settings
@@ -765,7 +765,12 @@ class LLMRouter:
     def configured_chain(self) -> List[BaseLLMProvider]:
         return [self._provider(n) for n in self.chain if self._provider(n).is_configured()]
 
-    def chat(self, **kwargs) -> LLMResponse:
+    def chat(self, *, validate: Optional[Callable[[LLMResponse], Any]] = None, **kwargs) -> LLMResponse:
+        """Return the first usable answer.
+
+        ``validate`` may raise to reject an answer, which counts as a failure
+        and moves on to the next provider.
+        """
         last_exc: Optional[Exception] = None
         chain = self.configured_chain()
         if not chain:
@@ -774,6 +779,8 @@ class LLMRouter:
             try:
                 t0 = time.monotonic()
                 res = provider.chat(**kwargs)
+                if validate is not None:
+                    validate(res)
                 logger.info(
                     'LLM chat ok provider=%s model=%s ms=%d',
                     provider.name, res.model, int((time.monotonic() - t0) * 1000),
