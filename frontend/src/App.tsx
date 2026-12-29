@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -18,6 +18,7 @@ import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
+import { SHOW_EXTRAS } from './config/brand';
 
 // All page bundles are code-split. Each `lazy()` call produces an async chunk
 // that's only fetched on first navigation, dramatically improving initial
@@ -92,9 +93,14 @@ const ConditionalChatBot: React.FC = () => {
     '/verify-email',
     '/chat',
   ];
+  if (!SHOW_EXTRAS) return null;
   if (hidePrefixes.some((p) => location.pathname.startsWith(p))) return null;
   return <ChatBot />;
 };
+
+// Old links to the hidden tools go somewhere useful instead of a dead end.
+const extra = (page: React.ReactElement, fallback: string) =>
+  SHOW_EXTRAS ? page : <Navigate to={fallback} replace />;
 
 function App() {
   const { fetchUser, user } = useAuthStore();
@@ -144,10 +150,10 @@ function App() {
                           <Route path="/blog" element={<BlogPage />} />
                           <Route path="/blog/:slug" element={<BlogPostPage />} />
                           <Route path="/features" element={<FeaturesPage />} />
-                          <Route path="/workflows" element={<WorkflowsPage />} />
+                          <Route path="/workflows" element={extra(<WorkflowsPage />, '/')} />
                           <Route path="/privacy" element={<PrivacyPage />} />
                           <Route path="/terms" element={<TermsPage />} />
-                          <Route path="/try-tools" element={<TryToolsPage />} />
+                          <Route path="/try-tools" element={extra(<TryToolsPage />, '/')} />
                           <Route path="/shared/:shareId" element={<SharedResultPage />} />
                           <Route path="/community" element={<CommunityPage />} />
                           <Route path="/community/post/:slug" element={<PostDetailPage />} />
@@ -159,10 +165,10 @@ function App() {
                           <Route path="/solutions/request-success" element={<RequestSuccessPage />} />
 
                           {/* SEO: Public tool landing pages — crawlable by Google */}
-                          <Route path="/tool/:slug" element={<ToolLandingPage />} />
+                          <Route path="/tool/:slug" element={extra(<ToolLandingPage />, '/')} />
 
                           {/* SEO: Persona-based discovery pages */}
-                          <Route path="/for/:personaId" element={<ForPersonaPage />} />
+                          <Route path="/for/:personaId" element={extra(<ForPersonaPage />, '/')} />
                         </Route>
 
                         {/* Auth routes */}
@@ -177,12 +183,12 @@ function App() {
                         {/* Protected routes (authenticated tool interface) */}
                         <Route element={<PrivateRoute />}>
                           <Route element={<MainLayout />}>
-                            <Route path="/dashboard" element={<DashboardPage />} />
-                            <Route path="/tools" element={<ToolsPage />} />
-                            <Route path="/tools/:slug" element={<ToolPage />} />
-                            <Route path="/history" element={<HistoryPage />} />
-                            <Route path="/marketplace" element={<MarketplacePage />} />
-                            <Route path="/marketplace/:slug" element={<MarketplaceToolDetailPage />} />
+                            <Route path="/dashboard" element={extra(<DashboardPage />, '/compliance')} />
+                            <Route path="/tools" element={extra(<ToolsPage />, '/compliance')} />
+                            <Route path="/tools/:slug" element={extra(<ToolPage />, '/compliance')} />
+                            <Route path="/history" element={extra(<HistoryPage />, '/compliance')} />
+                            <Route path="/marketplace" element={extra(<MarketplacePage />, '/compliance')} />
+                            <Route path="/marketplace/:slug" element={extra(<MarketplaceToolDetailPage />, '/compliance')} />
 
                             {/* Enterprise agent platform */}
                             <Route path="/agents" element={<AgentsPage />} />

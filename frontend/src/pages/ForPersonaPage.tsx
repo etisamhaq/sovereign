@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { apiClient } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { BRAND } from '../config/brand';
 import SEOHead, { breadcrumbJsonLd } from '../components/SEOHead';
 import { PERSONAS, personaColors, getPersonaById } from '../config/personas';
 import { getToolIcon } from '../utils/toolIcons';
@@ -65,7 +66,7 @@ const ForPersonaPage: React.FC = () => {
     '@type': 'CollectionPage',
     name: `AI Tools for ${persona.label} — Sovereign`,
     description: persona.description,
-    url: `https://sovereign.com/for/${persona.id}`,
+    url: `${BRAND.siteUrl}/for/${persona.id}`,
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: personaTools.length,
@@ -73,7 +74,7 @@ const ForPersonaPage: React.FC = () => {
         '@type': 'ListItem',
         position: i + 1,
         name: tool.name,
-        url: `https://sovereign.com/tool/${tool.slug}`,
+        url: `${BRAND.siteUrl}/tool/${tool.slug}`,
       })),
     },
   };
@@ -88,8 +89,8 @@ const ForPersonaPage: React.FC = () => {
         jsonLd={[
           personaJsonLd,
           breadcrumbJsonLd([
-            { name: 'Home', url: 'https://sovereign.com' },
-            { name: `AI Tools for ${persona.label}`, url: `https://sovereign.com/for/${persona.id}` },
+            { name: 'Home', url: BRAND.siteUrl },
+            { name: `AI Tools for ${persona.label}`, url: `${BRAND.siteUrl}/for/${persona.id}` },
           ]),
         ]}
       />

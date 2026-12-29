@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { SHOW_EXTRAS } from '../config/brand';
 import { ShieldCheckIcon } from '@heroicons/react/24/outline';
 
 const Footer: React.FC = () => {
@@ -9,12 +10,12 @@ const Footer: React.FC = () => {
     Product: [
       { name: 'Compliance Audit', href: '/compliance' },
       { name: 'Features', href: '/features' },
-      { name: 'Tools', href: '/tools' },
+      ...(SHOW_EXTRAS ? [{ name: 'Tools', href: '/tools' }] : []),
       { name: 'Pricing', href: '/pricing' },
     ],
     Company: [
       { name: 'About', href: '/about' },
-      { name: 'Blog', href: '/blog' },
+      ...(SHOW_EXTRAS ? [{ name: 'Blog', href: '/blog' }] : []),
       { name: 'Contact', href: '/contact' },
     ],
     Legal: [

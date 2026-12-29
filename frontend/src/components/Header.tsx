@@ -5,6 +5,7 @@ import { Bars3Icon, XMarkIcon, UserCircleIcon, SunIcon, MoonIcon, ChevronDownIco
 import { CpuChipIcon, UserGroupIcon, ArrowPathIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useTheme } from '../contexts/ThemeContext';
+import { SHOW_EXTRAS } from '../config/brand';
 import CoinDisplay from './rewards/CoinDisplay';
 
 const solutionItems = [
@@ -40,11 +41,11 @@ const Header: React.FC = () => {
     { name: 'Compliance', href: '/compliance', auth: false, guestOnly: false },
     { name: 'Features', href: '/features', auth: false, guestOnly: false },
     { name: 'Pricing', href: '/pricing', auth: false, guestOnly: false },
-    { name: 'Tools', href: '/tools', auth: true, guestOnly: false },
-    { name: 'Agents', href: '/agents', auth: true, guestOnly: false },
-    { name: 'Chat', href: '/chat', auth: true, guestOnly: false },
-    { name: 'Dashboard', href: '/dashboard', auth: true, guestOnly: false },
-    { name: 'Community', href: '/community', auth: false, guestOnly: false },
+    ...(SHOW_EXTRAS ? [{ name: 'Tools', href: '/tools', auth: true, guestOnly: false }] : []),
+    ...(SHOW_EXTRAS ? [{ name: 'Agents', href: '/agents', auth: true, guestOnly: false }] : []),
+    ...(SHOW_EXTRAS ? [{ name: 'Chat', href: '/chat', auth: true, guestOnly: false }] : []),
+    ...(SHOW_EXTRAS ? [{ name: 'Dashboard', href: '/dashboard', auth: true, guestOnly: false }] : []),
+    ...(SHOW_EXTRAS ? [{ name: 'Community', href: '/community', auth: false, guestOnly: false }] : []),
   ];
 
   const handleLogout = async () => {

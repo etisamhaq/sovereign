@@ -11,22 +11,22 @@ const AboutPage: React.FC = () => {
     {
       icon: SparklesIcon,
       title: 'Innovation',
-      description: 'We leverage cutting-edge AI technology to revolutionize content creation and make it accessible to everyone.'
+      description: 'We use AI to do the slow first pass of a compliance review, so people can spend their time on the judgment calls.'
     },
     {
       icon: UserGroupIcon,
-      title: 'Community',
-      description: 'Building a supportive community of writers, students, and professionals who help each other succeed.'
+      title: 'Evidence',
+      description: 'Every finding points to a rule, and every quote is compared with your document.'
     },
     {
       icon: LightBulbIcon,
       title: 'Simplicity',
-      description: 'Complex technology made simple. Our tools are designed to be intuitive and easy to use.'
+      description: 'Complex technology made simple. Paste a document, pick a framework, and read the report.'
     },
     {
       icon: RocketLaunchIcon,
-      title: 'Growth',
-      description: 'We\'re committed to continuous improvement and helping our users achieve their content goals.'
+      title: 'Honesty',
+      description: 'When a rule or part of a document could not be checked, the report says so.'
     }
   ];
 
@@ -35,7 +35,7 @@ const AboutPage: React.FC = () => {
       name: 'Etisam Ul Haq',
       role: 'Founder & Software Developer',
       image: null,
-      bio: 'Passionate about building AI-powered tools that make content creation accessible to everyone.'
+      bio: 'Building AI tools that make compliance reviews faster and easier to check.'
     }
   ];
 
@@ -43,7 +43,7 @@ const AboutPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="About Sovereign"
-        description="Learn about Sovereign — the AI-powered platform with 33+ tools for writing, research, education, and productivity. Our mission, team, and values."
+        description="Learn about Sovereign — an AI agent that audits contracts and policies against GDPR, HIPAA and SOC 2. Our mission, team, and values."
         canonical="/about"
       />
       {/* Hero Section */}
@@ -59,9 +59,8 @@ const AboutPage: React.FC = () => {
               About Sovereign
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              We're on a mission to make AI-powered content creation accessible to everyone.
-              From students to professionals, bloggers to businesses, Sovereign provides the tools
-              you need to create amazing content in minutes, not hours.
+              Sovereign checks contracts and policies against GDPR, HIPAA and SOC 2,
+              and returns a risk report that quotes the document for each finding.
             </p>
           </motion.div>
         </div>
@@ -77,12 +76,12 @@ const AboutPage: React.FC = () => {
         <div className="mx-auto max-w-2xl lg:text-center">
           <h2 className="text-base font-semibold leading-7 text-primary-600">Our Mission</h2>
           <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-            Empowering Content Creators Worldwide
+            Make compliance reviews faster to start
           </p>
           <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-            We believe that everyone has a story to tell and ideas worth sharing. Our platform
-            removes the barriers to content creation by providing powerful AI tools that help
-            you write better, faster, and more efficiently.
+            Reviewing a policy by hand is slow, and many teams can't paste confidential documents
+            into a public chatbot. Sovereign gives them a first review they can check line by line.
+            It supports a professional review and does not replace legal advice.
           </p>
         </div>
       </motion.div>
@@ -173,10 +172,10 @@ const AboutPage: React.FC = () => {
       >
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-            Ready to Transform Your Content Creation?
+            Audit your first document
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-gray-600 dark:text-gray-300">
-            Join our growing community of creators who use Sovereign to produce amazing content.
+            Try it with the sample policy and see what the report looks like.
           </p>
           <div className="mt-10 flex items-center justify-center gap-x-6">
             <Link

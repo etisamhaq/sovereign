@@ -2,9 +2,9 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { SHOW_EXTRAS } from '../config/brand';
 import SEOHead from '../components/SEOHead';
 import {
-  SparklesIcon,
   BoltIcon,
   ShieldCheckIcon,
   DocumentTextIcon,
@@ -21,7 +21,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
-  usePageTitle('Features', 'A self-hosted AI agent that audits contracts and policies against GDPR, HIPAA, and SOC 2 — privately, on your own AMD Instinct GPUs. Plus a full toolkit of document and research tools.');
+  usePageTitle('Features', 'A self-hosted AI agent that audits contracts and policies against GDPR, HIPAA, and SOC 2 — privately, on your own AMD Instinct GPUs.');
   const mainFeatures = [
     {
       name: 'Private by design',
@@ -39,9 +39,9 @@ const FeaturesPage: React.FC = () => {
       icon: BoltIcon,
     },
     {
-      name: 'More than an auditor',
-      description: 'The same private agent runtime powers 30+ document, research, and writing tools and multi-step workflows.',
-      icon: SparklesIcon,
+      name: 'Long documents, read in full',
+      description: 'Documents up to 100,000 characters are read in parts. If a part cannot be read, the report says so.',
+      icon: DocumentTextIcon,
     },
   ];
 
@@ -165,7 +165,7 @@ const FeaturesPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Features"
-        description="Sovereign audits contracts and policies against GDPR, HIPAA, and SOC 2 — privately, on your own AMD Instinct GPUs — and ships a full toolkit of document and research tools."
+        description="Sovereign audits contracts and policies against GDPR, HIPAA, and SOC 2 — privately, on your own AMD Instinct GPUs."
         canonical="/features"
         keywords="compliance audit, GDPR, HIPAA, SOC 2, private LLM, self-hosted AI, AMD Instinct, data sovereignty, document audit"
       />
@@ -183,8 +183,7 @@ const FeaturesPage: React.FC = () => {
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               Sovereign audits your contracts and policies against GDPR, HIPAA, and SOC 2 — running on
-              your own AMD GPUs so nothing leaves your infrastructure. And it's built on a full agent
-              platform with 30+ document and research tools.
+              your own AMD GPUs so nothing leaves your infrastructure.
             </p>
           </motion.div>
         </div>
@@ -222,6 +221,7 @@ const FeaturesPage: React.FC = () => {
         </div>
       </div>
 
+      {SHOW_EXTRAS && (<>
       {/* Tool Categories */}
       <div className="bg-gray-50 dark:bg-gray-800 py-24">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
@@ -318,6 +318,7 @@ const FeaturesPage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>)}
 
       {/* Benefits Section */}
       <div className="py-24">

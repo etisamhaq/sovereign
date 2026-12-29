@@ -9,14 +9,14 @@ interface PromoVideoSectionProps {
 }
 
 const PromoVideoSection: React.FC<PromoVideoSectionProps> = ({ ctaLink }) => {
-  const videoUrl = process.env.REACT_APP_PROMO_VIDEO_URL || '/sovereign-demo.mp4';
-  const posterUrl = process.env.REACT_APP_PROMO_VIDEO_POSTER || '/sovereign-demo-poster.jpg';
+  const videoUrl = process.env.REACT_APP_PROMO_VIDEO_URL || '';
+  const posterUrl = process.env.REACT_APP_PROMO_VIDEO_POSTER || '';
   const sectionRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loadVideo, setLoadVideo] = useState(false);
-  const [posterFailed, setPosterFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(!posterUrl);
   const [milestonesHit, setMilestonesHit] = useState<Set<number>>(new Set());
 
   const hasVideo = useMemo(() => !!videoUrl, [videoUrl]);

@@ -7,7 +7,7 @@ import { apiClient } from '../services/api';
 import { toast } from 'react-hot-toast';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
-import { BRAND } from '../config/brand';
+import { BRAND, SHOW_EXTRAS } from '../config/brand';
 
 const plans = [
   {
@@ -19,7 +19,7 @@ const plans = [
       'GDPR, HIPAA & SOC 2 rulesets',
       'Cited, severity-ranked risk reports',
       'Managed cloud inference (Groq, OpenRouter)',
-      '12 document & writing tools',
+      ...(SHOW_EXTRAS ? ['12 document & writing tools'] : []),
       'Standard processing speed',
     ],
     limitations: [
@@ -40,7 +40,7 @@ const plans = [
       '2,000 audits & tool runs per month',
       'Self-host on your own AMD Instinct GPUs (private)',
       'Provider toggle: AMD · Groq · OpenRouter',
-      'All 30+ tools + multi-step agent workflows',
+      ...(SHOW_EXTRAS ? ['All 30+ tools + multi-step agent workflows'] : []),
       'Downloadable audit reports (Markdown)',
       'Priority processing speed',
       'Priority email support',

@@ -5,6 +5,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
 import PromoVideoSection from '../components/PromoVideoSection';
 import { useAuthStore } from '../store/authStore';
+import { BRAND, SHOW_EXTRAS } from '../config/brand';
 import { PERSONAS, personaColors } from '../config/personas';
 import {
   CheckIcon,
@@ -132,11 +133,15 @@ const HomePage: React.FC = () => {
       description: 'Switch the same audit between AMD-private, Groq, and OpenRouter with automatic fallback',
       icon: BoltIcon,
     },
-    {
+    ...(SHOW_EXTRAS ? [{
       name: 'A full agent platform',
       description: 'Compliance is the flagship — the runtime also powers 30+ document, research, and writing tools',
       icon: GlobeAltIcon,
-    },
+    }] : [{
+      name: 'Quotes you can check',
+      description: 'Every quote is compared with your document, and any that cannot be found there is flagged',
+      icon: DocumentMagnifyingGlassIcon,
+    }]),
   ];
 
   const stats = [
@@ -148,7 +153,7 @@ const HomePage: React.FC = () => {
   const faqs = [
     {
       question: 'What is Sovereign?',
-      answer: 'Sovereign is a self-hosted AI agent that audits your contracts and policies against GDPR, HIPAA, and SOC 2, then returns a cited, severity-ranked risk report. It runs on the same private agent platform that also powers 30+ document and research tools.'
+      answer: 'Sovereign is a self-hosted AI agent that audits your contracts and policies against GDPR, HIPAA, and SOC 2, then returns a cited, severity-ranked risk report.'
     },
     {
       question: 'How is my data kept private?',
@@ -160,12 +165,12 @@ const HomePage: React.FC = () => {
     },
     {
       question: 'Do I need technical knowledge to run an audit?',
-      answer: 'No. Paste or upload a document, pick a framework and a provider, and run the audit. You get a risk score, severity-ranked findings with recommendations, and a downloadable report.'
+      answer: 'No. Paste a document, pick a framework and a provider, and run the audit. You get a risk score, severity-ranked findings with recommendations, and a downloadable report.'
     },
-    {
+    ...(SHOW_EXTRAS ? [{
       question: 'What else can Sovereign do?',
       answer: 'Beyond compliance, the platform includes 30+ writing, research, and analysis tools plus a multi-step agent runtime — all routed through the same private, multi-provider engine.'
-    }
+    }] : [])
   ];
 
   const filteredCategories = selectedCategory === 'all'
@@ -182,7 +187,7 @@ const HomePage: React.FC = () => {
           '@context': 'https://schema.org',
           '@type': 'SoftwareApplication',
           name: 'Sovereign',
-          url: 'https://sovereign.com',
+          url: BRAND.siteUrl,
           applicationCategory: 'SecurityApplication',
           operatingSystem: 'Web',
           description: 'A self-hosted AI compliance-audit agent for GDPR, HIPAA, and SOC 2 that runs on your own AMD Instinct GPUs.',
@@ -278,6 +283,7 @@ const HomePage: React.FC = () => {
 
       <PromoVideoSection ctaLink={ctaLink} />
 
+      {SHOW_EXTRAS && (<>
       {/* Tool Categories Section */}
       <div className="py-24 bg-gray-50 dark:bg-gray-900">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
@@ -398,6 +404,7 @@ const HomePage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>)}
 
       {/* Interactive Stats Section */}
       <div className="py-24 bg-gradient-to-r from-gray-900 via-primary-900 to-gray-900">
@@ -421,6 +428,7 @@ const HomePage: React.FC = () => {
         </div>
       </div>
 
+      {SHOW_EXTRAS && (<>
       {/* ── Persona Discovery Section ── */}
       <div className="py-24 bg-white dark:bg-gray-900">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
@@ -474,6 +482,7 @@ const HomePage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>)}
 
       {/* Features Grid */}
       <div className="py-24">
@@ -481,7 +490,7 @@ const HomePage: React.FC = () => {
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Why Choose Sovereign</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Built for Modern Creators
+              Built for regulated teams
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
@@ -511,102 +520,7 @@ const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Social Proof / Testimonials Section */}
-      <div className="py-24 bg-white dark:bg-gray-800">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-base font-semibold leading-7 text-primary-600">Loved by Creators</h2>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              What Our Users Say
-            </p>
-          </div>
-          <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-8 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-3">
-            {[
-              {
-                name: 'Ahmad Hassan',
-                role: 'Content Creator',
-                avatar: 'AH',
-                color: 'from-blue-500 to-cyan-500',
-                quote: 'Sovereign has completely transformed my workflow. I used to spend 4 hours writing a single blog post — now I can produce 3 high-quality articles in the same time. The paraphrasing and grammar tools are next level.',
-                rating: 5,
-              },
-              {
-                name: 'Abdullah Malik',
-                role: 'University Student',
-                avatar: 'AM',
-                color: 'from-purple-500 to-pink-500',
-                quote: "As a student, I can't afford expensive tools. Sovereign gives me everything — essay help, citations, flashcards, and summaries — all for just $5. My grades have improved noticeably since I started using it.",
-                rating: 5,
-              },
-              {
-                name: 'Sara Noor',
-                role: 'Freelance Writer',
-                avatar: 'SN',
-                color: 'from-orange-500 to-red-500',
-                quote: "I've tried Jasper, Copy.ai, and Grammarly — none of them offer this many tools at this price. The Video Chat AI alone is worth it. I use it to research YouTube videos for my articles in minutes.",
-                rating: 5,
-              },
-              {
-                name: 'Omar Farooq',
-                role: 'Digital Marketer',
-                avatar: 'OF',
-                color: 'from-green-500 to-emerald-500',
-                quote: "The SEO tools and content calendar have been game-changers for my agency. We manage 12 client accounts and Sovereign helps us stay on top of everything without breaking the budget.",
-                rating: 5,
-              },
-              {
-                name: 'Fatima Zahra',
-                role: 'PhD Researcher',
-                avatar: 'FZ',
-                color: 'from-indigo-500 to-purple-500',
-                quote: "The research assistant and summarizer save me hours every week. I analyze papers and lecture videos much faster now. It's the best tool for academic productivity I've found.",
-                rating: 5,
-              },
-              {
-                name: 'Bilal Ahmed',
-                role: 'Small Business Owner',
-                avatar: 'BA',
-                color: 'from-pink-500 to-rose-500',
-                quote: "I use Sovereign for everything — product descriptions, social media posts, email newsletters. It replaced 4 different subscriptions I was paying $60+/month for. Incredible value.",
-                rating: 5,
-              },
-            ].map((testimonial, index) => (
-              <motion.div
-                key={testimonial.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                viewport={{ once: true }}
-                className="flex flex-col bg-gray-50 dark:bg-gray-900 rounded-2xl p-6 shadow-md hover:shadow-lg transition-shadow"
-              >
-                {/* Stars */}
-                <div className="flex gap-1 mb-4">
-                  {Array.from({ length: testimonial.rating }).map((_, i) => (
-                    <svg key={i} className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
-                {/* Quote */}
-                <p className="flex-1 text-gray-600 dark:text-gray-300 text-sm leading-relaxed italic">
-                  "{testimonial.quote}"
-                </p>
-                {/* Author */}
-                <div className="mt-6 flex items-center gap-3">
-                  <div className={`flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br ${testimonial.color} flex items-center justify-center text-white text-sm font-bold`}>
-                    {testimonial.avatar}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{testimonial.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{testimonial.role}</p>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </div>
-
+      {SHOW_EXTRAS && (<>
       {/* What's Coming Section */}
       <div className="py-24 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
@@ -673,6 +587,7 @@ const HomePage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>)}
 
       {/* FAQ Section */}
       <div className="py-24">
